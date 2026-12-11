@@ -26,6 +26,7 @@ export function WhatsAppButton() {
       )}
       style={{ borderRadius: '50px', padding: '14px 20px' }}
       aria-label={t('label')}
+      data-track-area="plutajuće dugme"
     >
       <MessageCircle size={20} strokeWidth={2} />
       <span className="text-xs font-sans font-medium tracking-wide hidden sm:block">{t('button')}</span>

@@ -6,6 +6,7 @@ import { notFound } from 'next/navigation'
 import { NextIntlClientProvider, hasLocale } from 'next-intl'
 import { getTranslations, setRequestLocale } from 'next-intl/server'
 import { SpeedInsights } from '@vercel/speed-insights/next'
+import { Analytics } from '@/components/analytics/Analytics'
 import { OG_IMAGE, SITE_NAME, SITE_URL } from '@/lib/site'
 import { OG_LOCALES, RTL_LOCALES, routing, type Locale } from '@/i18n/routing'
 import '../globals.css'
@@ -97,6 +98,8 @@ export default async function LocaleLayout({
         />
 
         <SpeedInsights />
+        {/* Umami visit statistics; renders nothing until NEXT_PUBLIC_UMAMI_WEBSITE_ID is set */}
+        <Analytics />
       </body>
     </html>
   )

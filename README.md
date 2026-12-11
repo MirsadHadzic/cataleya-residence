@@ -33,6 +33,7 @@ Open http://localhost:3000 — admin panel at `/admin/login`.
    - `BOOKING_EMAIL`
    - `ADMIN_PASSWORD`
    - `SESSION_SECRET` (optional — if unset, admin sessions are signed with `ADMIN_PASSWORD`)
+   - `NEXT_PUBLIC_UMAMI_WEBSITE_ID` (optional — turns on visit statistics, see "Visit statistics")
 4. Build command: `prisma generate && next build` (or use the default `npm run build` with postinstall).
 5. Initialize an empty production database once:
    ```bash
@@ -79,3 +80,30 @@ Run it by hand with `npm run content:apply` (needs `DATABASE_URL`).
 Places, travel times and map routes are in `lib/locationGuide.ts` (routes and coordinates
 © OpenStreetMap contributors); their names and descriptions are in `messages/*.json`.
 
+## Visit statistics
+
+The public site can send anonymous visit statistics to [Umami Cloud](https://cloud.umami.is)
+(no cookies, so no consent banner). Nothing loads until `NEXT_PUBLIC_UMAMI_WEBSITE_ID` is set
+on Vercel; after setting it, redeploy, because `NEXT_PUBLIC_` values are read at build time.
+Umami counts visits only on the domain in `NEXT_PUBLIC_SITE_URL` (with and without `www`),
+so Vercel previews and local builds are not counted.
+
+Events (names as shown in Umami, with the property `mjesto` = where on the page):
+
+| Event | When |
+| --- | --- |
+| Upit započet | first tap into the booking form (property `apartman`) |
+| Upit poslan | booking request saved (`apartman`, `nocenja`, `gosti`; never names, e-mails or phones) |
+| Termin zauzet | the chosen dates were already booked (`apartman`) |
+| Poziv, WhatsApp, Viber, E-mail, Instagram | tap on a `tel:`, WhatsApp, Viber, `mailto:` or Instagram link |
+| Upute do apartmana, Ruta na mapi | Google Maps directions to the apartments, or from them to a place in the guide |
+| Google profil i recenzije, Preporuka na mapi | Google Maps link to our profile, or to a recommended place |
+
+Links are recognised by their address in `lib/analytics.ts`, so new links are counted without
+extra code. Mark a part of a page with `data-track-area="..."` to name it in `mjesto`.
+Owners can stop counting their own visits in Admin → Postavke ("Ne broji moje posjete na ovom
+uređaju"), once per browser.
+
+For links posted elsewhere, add UTM tags so Umami shows the source, for example
+`/?utm_source=instagram&utm_medium=social&utm_campaign=bio` (Instagram bio) or
+`/?utm_source=google&utm_medium=organic&utm_campaign=gbp` (website link in the Google Business Profile).

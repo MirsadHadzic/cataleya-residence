@@ -2,11 +2,13 @@
 
 import { useLocale, useTranslations } from 'next-intl'
 import { Link } from '@/i18n/navigation'
-import { useActionState, useState, useCallback } from 'react'
+import { useActionState, useState, useCallback, useEffect, useRef } from 'react'
+import type { ChangeEvent } from 'react'
 import { submitBookingInquiry, BookingFormState } from '@/actions/booking'
 import { CheckCircle, AlertCircle, Loader2, MessageCircle, Phone } from 'lucide-react'
 import { getWhatsAppUrl } from '@/lib/utils'
 import { CONTACT } from '@/lib/site'
+import { EVENTS, trackEvent } from '@/lib/analytics'
 
 // --- Props -------------------------------------------------------------------
 
@@ -131,6 +133,39 @@ export function BookingInquiryForm({
     guests: 1,
   })
 
+  // Guest details live in state so they survive an error answer from the server
+  // (for example "dates not available"): React empties uncontrolled fields after
+  // every form submission, which made guests type everything again.
+  const [contact, setContact] = useState({ name: '', email: '', phone: '', message: '' })
+  const setField =
+    (field: keyof typeof contact) => (e: ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) =>
+      setContact((current) => ({ ...current, [field]: e.target.value }))
+
+  // Visit statistics (Umami): request started, request sent, or dates already taken.
+  // No names, e-mails or phone numbers are sent, only the apartment, nights and guests.
+  const startedRef = useRef(false)
+  const submittedRef = useRef(submitted)
+  submittedRef.current = submitted
+
+  const markStarted = () => {
+    if (startedRef.current) return
+    startedRef.current = true
+    trackEvent(EVENTS.inquiryStarted, { apartman: apartmentName })
+  }
+
+  useEffect(() => {
+    if (state.success) {
+      const sent = submittedRef.current
+      trackEvent(EVENTS.inquirySent, {
+        apartman: apartmentName,
+        nocenja: getNights(sent.checkIn, sent.checkOut),
+        gosti: sent.guests,
+      })
+    } else if (state.code === 'UNAVAILABLE') {
+      trackEvent(EVENTS.datesTaken, { apartman: apartmentName })
+    }
+  }, [state, apartmentName])
+
   const nights = getNights(checkIn, checkOut)
   const nightly = nightlyPriceFor(checkIn, pricePerNight, seasons)
   const totalPrice = nights * nightly.price
@@ -154,7 +189,7 @@ export function BookingInquiryForm({
   // --- Success state ---------------------------------------------------------
   if (state.success) {
     return (
-      <div className="space-y-6" role="status">
+      <div className="space-y-6" role="status" data-track-area="forma za upit">
         <div className="flex flex-col items-center text-center py-4 gap-3">
           <CheckCircle size={36} className="text-gold-deep" strokeWidth={1.5} />
           <h3 className="font-serif text-xl text-charcoal">{t('sentTitle')}</h3>
@@ -184,12 +219,13 @@ export function BookingInquiryForm({
 
   // --- Form state ------------------------------------------------------------
   return (
-    <div className="space-y-5">
+    <div className="space-y-5" data-track-area="forma za upit">
       <form
         action={(formData) => {
           setSubmitted({ checkIn, checkOut, guests })
           formAction(formData)
         }}
+        onFocus={markStarted}
         noValidate
         className="space-y-4"
       >
@@ -346,6 +382,8 @@ export function BookingInquiryForm({
           <input
             id="booking-name"
             name="name"
+            value={contact.name}
+            onChange={setField('name')}
             type="text"
             required
             autoComplete="name"
@@ -365,6 +403,8 @@ export function BookingInquiryForm({
           <input
             id="booking-email"
             name="email"
+            value={contact.email}
+            onChange={setField('email')}
             type="email"
             required
             autoComplete="email"
@@ -384,6 +424,8 @@ export function BookingInquiryForm({
           <input
             id="booking-phone"
             name="phone"
+            value={contact.phone}
+            onChange={setField('phone')}
             type="tel"
             required
             autoComplete="tel"
@@ -404,6 +446,8 @@ export function BookingInquiryForm({
           <textarea
             id="booking-message"
             name="message"
+            value={contact.message}
+            onChange={setField('message')}
             rows={3}
             placeholder={t('messagePlaceholder')}
             className="input-luxury-box w-full resize-none"

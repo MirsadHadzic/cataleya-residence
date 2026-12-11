@@ -22,7 +22,7 @@ export default async function PrivacyPage({ params }: Props) {
   setRequestLocale(locale)
   const t = await getTranslations('legal')
   const format = await getFormatter()
-  const updated = t('updated', { date: format.dateTime(new Date(2026, 11, 11), { dateStyle: 'long' }) })
+  const updated = t('updated', { date: format.dateTime(new Date(2026, 11, 12), { dateStyle: 'long' }) })
   return (
     <LegalPage eyebrow={t('eyebrow')} title={t('privacyTitle')} updated={updated} notice={locale === 'en' ? undefined : t('englishOnly')}>
       <LegalSection title="Who we are">
@@ -51,6 +51,13 @@ export default async function PrivacyPage({ params }: Props) {
             Basic technical data when you visit the website, such as your IP address, browser type and
             the pages you open (server logs and visit statistics).
           </li>
+          <li>
+            Anonymous visit statistics: which pages are opened, which website or app brought you here
+            (for example Google or Instagram), your device type and country, and whether you tapped a
+            call, WhatsApp, Viber, e-mail or map button or sent a booking request. These statistics use
+            no cookies and contain nothing that identifies you: not your name, e-mail, phone number or
+            IP address.
+          </li>
         </ul>
       </LegalSection>
 
@@ -72,9 +79,14 @@ export default async function PrivacyPage({ params }: Props) {
           <li>Our database hosting provider – storage of booking requests and bookings.</li>
           <li>Resend – delivery of booking emails.</li>
           <li>Metricool – website visit statistics.</li>
+          <li>Umami – anonymous visit statistics without cookies.</li>
           <li>
-            Google – the map and the fonts on this website are loaded from Google, which receives your IP
-            address when they load.
+            OpenStreetMap – the map in the &ldquo;Getting here&rdquo; section is loaded from
+            OpenStreetMap&apos;s servers, which receive your IP address when it loads.
+          </li>
+          <li>
+            Google – the fonts on this website are loaded from Google, which receives your IP address
+            when they load. Links to Google Maps open Google&apos;s own website.
           </li>
           <li>WhatsApp and Viber – if you contact us there, they process your messages under their own terms.</li>
         </ul>

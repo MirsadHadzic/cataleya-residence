@@ -325,6 +325,7 @@ export default async function ApartmentDetailPage({ params }: Props) {
                 target="_blank"
                 rel="noopener noreferrer"
                 className="btn-outline w-full justify-center text-sm"
+                data-track-area="stranica apartmana"
               >
                 {t('contactWhatsApp')}
               </a>
