@@ -44,7 +44,7 @@ export async function ExperienceSection() {
     <section id="experience" className="section-padding bg-champagne/40">
       <div className="container-content">
         {/* Editorial layout: image left, text right */}
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-16 lg:gap-20 items-center mb-24">
+        <div className="reveal grid grid-cols-1 lg:grid-cols-2 gap-16 lg:gap-20 items-center mb-24">
           {/* Image */}
           <div className="relative">
             <div className="relative aspect-[4/5] overflow-hidden">
@@ -85,7 +85,7 @@ export async function ExperienceSection() {
         </div>
 
         {/* Three pillars */}
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-12 md:gap-8 lg:gap-16 pt-12 border-t border-champagne-dark">
+        <div className="reveal grid grid-cols-1 md:grid-cols-3 gap-12 md:gap-8 lg:gap-16 pt-12 border-t border-champagne-dark">
           {pillars.map((pillar) => (
             <div key={pillar.number}>
               <div className="font-serif text-5xl text-gold/20 mb-4" aria-hidden="true">{pillar.number}</div>

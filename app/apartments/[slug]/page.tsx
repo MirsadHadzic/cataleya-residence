@@ -7,6 +7,9 @@ import { BookingInquiryForm } from '@/components/booking/BookingInquiryForm'
 import { BookingSignalBadge } from '@/components/apartments/BookingSignalBadge'
 import { AvailabilityCalendar } from '@/components/apartments/AvailabilityCalendar'
 import { ApartmentGallery } from '@/components/apartments/ApartmentGallery'
+import { ApartmentLayout } from '@/components/apartments/ApartmentLayout'
+import { amenityIcon } from '@/components/apartments/amenityIcon'
+import { getLayout } from '@/lib/apartmentLayouts'
 import { getBookingSignal } from '@/lib/bookingSignals'
 import { getWhatsAppUrl } from '@/lib/utils'
 import {
@@ -16,7 +19,6 @@ import {
   Maximize2,
   MapPin,
   ArrowLeft,
-  Check,
 } from 'lucide-react'
 
 // --- Types ------------------------------------------------------------------
@@ -133,6 +135,7 @@ export default async function ApartmentDetailPage({ params }: Props) {
   ])
 
   const bookedRanges = [...confirmedRanges, ...blockedRanges]
+  const layout = getLayout(apartment.slug)
 
   // With seasonal prices the card shows the lowest nightly price ("from").
   const lowestPrice = Math.min(apartment.pricePerNight, ...seasons.map((s) => s.pricePerNight))
@@ -214,7 +217,7 @@ export default async function ApartmentDetailPage({ params }: Props) {
             </div>
 
             {/* Description */}
-            <div>
+            <div className="reveal">
               <h2 className="font-serif text-2xl text-charcoal mb-5">
                 About This Apartment
               </h2>
@@ -232,29 +235,38 @@ export default async function ApartmentDetailPage({ params }: Props) {
               </div>
             </div>
 
+            {/* Rooms and beds */}
+            {layout && (
+              <ApartmentLayout
+                layout={layout}
+                size={apartment.size}
+                bedrooms={apartment.bedrooms}
+                bathrooms={apartment.bathrooms}
+                maxGuests={apartment.maxGuests}
+              />
+            )}
+
             {/* Amenities */}
             {apartment.amenities.length > 0 && (
-              <div>
+              <div className="reveal">
                 <h2 className="font-serif text-2xl text-charcoal mb-6">
                   Amenities &amp; Features
                 </h2>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-0">
-                  {apartment.amenities.map((amenity) => (
-                    <div
-                      key={amenity}
-                      className="flex items-center gap-3 py-3 border-b border-champagne/70"
-                    >
-                      <Check
-                        size={12}
-                        className="text-gold flex-shrink-0"
-                        strokeWidth={2.5}
-                      />
-                      <span className="text-charcoal-muted text-sm font-sans font-light">
-                        {amenity}
-                      </span>
-                    </div>
-                  ))}
-                </div>
+                <ul className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-3">
+                  {apartment.amenities.map((amenity) => {
+                    const Icon = amenityIcon(amenity)
+                    return (
+                      <li key={amenity} className="tile flex items-center gap-3 px-4 py-3">
+                        <span className="icon-badge" aria-hidden="true">
+                          <Icon size={16} strokeWidth={1.5} />
+                        </span>
+                        <span className="text-charcoal-muted text-sm font-sans font-light">
+                          {amenity}
+                        </span>
+                      </li>
+                    )
+                  })}
+                </ul>
               </div>
             )}
 

@@ -207,6 +207,26 @@
     border-color: #C8A45C;
     box-shadow: 0 0 0 3px rgba(200, 164, 92, 0.12);
   }
+
+  /* Small fact chip with an icon: "46 m²", "Sleeps 4" */
+  .chip {
+    @apply inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-sans text-charcoal-muted;
+    @apply border border-champagne-dark bg-white/60;
+  }
+
+  /* Light card used for rooms and amenities */
+  .tile {
+    @apply bg-white/70 border border-champagne transition-shadow duration-300;
+  }
+  .tile:hover {
+    box-shadow: 0 8px 30px rgba(0, 0, 0, 0.06);
+  }
+
+  /* Round gold-tinted icon holder */
+  .icon-badge {
+    @apply inline-flex items-center justify-center w-9 h-9 flex-shrink-0 rounded-full text-gold-deep;
+    background: rgba(201, 162, 39, 0.12);
+  }
 }
 
 /* --- Animations -------------------------------------- */
@@ -220,16 +240,6 @@
 
   .opacity-0-init { opacity: 0; }
 
-  /* Reveal on scroll (JS adds this class) */
-  .reveal {
-    opacity: 0;
-    transform: translateY(20px);
-    transition: opacity 0.7s ease, transform 0.7s ease;
-  }
-  .reveal.visible {
-    opacity: 1;
-    transform: translateY(0);
-  }
 }
 
 /* --- Scrollbar --------------------------------------- */
@@ -260,4 +270,37 @@
 .swiper-pagination-bullet-active {
   opacity: 1;
   transform: scale(1.2);
+}
+
+/* --- Motion ----------------------------------------- */
+/* Sections fade up as they scroll into view. Pure CSS (scroll-driven animations):
+   browsers without support, and visitors who prefer less motion, just see the content. */
+@keyframes reveal-up {
+  from { opacity: 0; transform: translateY(28px); }
+  to   { opacity: 1; transform: none; }
+}
+@keyframes hero-zoom {
+  from { transform: scale(1.08); }
+  to   { transform: scale(1); }
+}
+@media (prefers-reduced-motion: no-preference) {
+  @supports (animation-timeline: view()) {
+    .reveal {
+      animation: reveal-up linear both;
+      animation-timeline: view();
+      animation-range: entry 0% cover 20%;
+    }
+  }
+  /* Slow zoom-out of the hero photo on page load */
+  .hero-zoom {
+    animation: hero-zoom 16s cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+}
+
+/* Horizontal photo strip on phones: no visible scrollbar */
+.scrollbar-none {
+  scrollbar-width: none;
+}
+.scrollbar-none::-webkit-scrollbar {
+  display: none;
 }

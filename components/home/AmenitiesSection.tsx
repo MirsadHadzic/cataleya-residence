@@ -23,7 +23,7 @@ export function AmenitiesSection() {
   return (
     <section className="section-padding bg-charcoal overflow-hidden">
       <div className="container-content">
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-16 items-center">
+        <div className="reveal grid grid-cols-1 lg:grid-cols-2 gap-16 items-center">
           {/* Left: text */}
           <div>
             <span className="label-text text-gold block mb-5">What is included</span>

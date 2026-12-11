@@ -15,7 +15,7 @@ export function HeroSection() {
     <section className="relative h-screen min-h-[600px] max-h-[960px] flex items-end overflow-hidden">
 
       {/* Background image -- local hero photo */}
-      <div className="absolute inset-0">
+      <div className="absolute inset-0 hero-zoom">
         <Image
           src="/images/apartments/president-suite/hero.jpg"
           alt="Living room of an apartment at Cataleya Residence in Ilidža, Sarajevo"

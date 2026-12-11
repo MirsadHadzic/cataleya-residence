@@ -3,12 +3,13 @@ import Link from 'next/link'
 import Image from 'next/image'
 import { prisma } from '@/lib/prisma'
 import { formatPrice } from '@/lib/utils'
-import { ArrowRight, BedDouble, Users, Maximize2 } from 'lucide-react'
+import { ArrowRight } from 'lucide-react'
+import { ApartmentFacts } from '@/components/apartments/ApartmentFacts'
 
 const FALLBACK_IMAGE = '/images/apartments/president-suite/hero.jpg'
 
 // Shorten at a word boundary so cards never end mid-word.
-function excerpt(text: string, max = 120) {
+function excerpt(text: string, max = 150) {
   if (text.length <= max) return text
   const cut = text.lastIndexOf(' ', max)
   return text.slice(0, cut > 40 ? cut : max).replace(/[,.;:–-]+$/, '') + '…'
@@ -28,7 +29,7 @@ export async function FeaturedApartments() {
     <section id="apartments" className="section-padding bg-ivory">
       <div className="container-content">
         {/* Section header */}
-        <div className="text-center mb-16 md:mb-20">
+        <div className="reveal text-center mb-16 md:mb-20">
           <span className="label-text block mb-4">Our Collection</span>
           <h2 className="heading-xl text-charcoal mb-6">Our Residences</h2>
           <p className="text-taupe max-w-xl mx-auto text-base font-light leading-relaxed">
@@ -66,25 +67,29 @@ function ApartmentCard({ apartment, index }: { apartment: any; index: number }) 
   return (
     <Link
       href={`/apartments/${apartment.slug}`}
-      className="group block"
+      className="reveal group block"
       style={{ animationDelay: `${index * 150}ms` }}
     >
       {/* Image */}
-      <div className="relative overflow-hidden aspect-[3/4] mb-6">
+      <div className="relative overflow-hidden aspect-[4/5] mb-6">
         <Image
           src={coverImage}
           alt={apartment.name}
           fill
-          className="object-cover transition-transform duration-700 group-hover:scale-105"
+          className="object-cover transition-transform duration-700 ease-out group-hover:scale-105"
           sizes="(max-width: 768px) 100vw, (max-width: 1024px) 50vw, 33vw"
         />
-        {/* Price tag */}
-        <div className="absolute top-4 right-4 bg-charcoal/90 backdrop-blur-sm px-3 py-1.5">
-          <span className="text-white text-xs font-sans font-500 tracking-wide">
-            From {formatPrice(apartment.pricePerNight)}
-            <span className="text-white/50"> / night</span>
+        <div className="absolute inset-0 bg-gradient-to-t from-black/45 via-transparent to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-500" />
+        {/* Price */}
+        <div className="absolute top-4 left-4 bg-ivory/90 backdrop-blur-sm px-3 py-1.5 shadow-luxury">
+          <span className="text-charcoal text-xs font-sans tracking-wide">
+            From <strong className="font-medium">{formatPrice(apartment.pricePerNight)}</strong> / night
           </span>
         </div>
+        {/* Number, decorative */}
+        <span className="absolute bottom-3 right-4 font-serif text-5xl text-white/80 leading-none select-none" aria-hidden="true">
+          {String(index + 1).padStart(2, '0')}
+        </span>
       </div>
 
       {/* Content */}
@@ -99,26 +104,15 @@ function ApartmentCard({ apartment, index }: { apartment: any; index: number }) 
           {excerpt(apartment.description)}
         </p>
 
-        {/* Meta */}
-        <div className="flex items-center gap-5 text-xs text-taupe font-sans">
-          <span className="flex items-center gap-1.5">
-            <BedDouble size={13} className="text-gold" />
-            {apartment.bedrooms} bed
-          </span>
-          <span className="flex items-center gap-1.5">
-            <Users size={13} className="text-gold" />
-            Up to {apartment.maxGuests}
-          </span>
-          {apartment.size && (
-            <span className="flex items-center gap-1.5">
-              <Maximize2 size={13} className="text-gold" />
-              {apartment.size} m²
-            </span>
-          )}
-        </div>
+        <ApartmentFacts
+          slug={apartment.slug}
+          size={apartment.size}
+          maxGuests={apartment.maxGuests}
+          bedrooms={apartment.bedrooms}
+        />
 
         {/* CTA */}
-        <div className="mt-5 flex items-center gap-2 text-gold-deep text-xs font-sans font-500 tracking-widest uppercase group-hover:gap-3 transition-all duration-300">
+        <div className="mt-6 flex items-center gap-2 text-gold-deep text-xs font-sans font-500 tracking-widest uppercase group-hover:gap-3 transition-all duration-300">
           View Details
           <ArrowRight size={12} />
         </div>

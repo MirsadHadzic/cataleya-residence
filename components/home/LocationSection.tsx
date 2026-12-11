@@ -10,7 +10,7 @@ export function LocationSection() {
   return (
     <section id="location" className="section-padding bg-champagne/30">
       <div className="container-content">
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-16 items-center">
+        <div className="reveal grid grid-cols-1 lg:grid-cols-2 gap-16 items-center">
 
           {/* Text */}
           <div>

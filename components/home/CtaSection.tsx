@@ -22,7 +22,7 @@ export function CtaSection() {
         <div className="absolute inset-0 bg-charcoal/85" />
       </div>
 
-      <div className="relative z-10 container-narrow text-center py-28 md:py-36">
+      <div className="reveal relative z-10 container-narrow text-center py-28 md:py-36">
         <span className="label-text text-gold block mb-6">Reserve Your Stay</span>
         <h2 className="heading-xl text-white mb-6">
           Begin Your Sarajevo

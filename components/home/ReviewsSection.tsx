@@ -13,7 +13,7 @@ export function ReviewsSection() {
   return (
     <section id="reviews" className="section-padding bg-ivory-warm">
       <div className="container-content">
-        <div className="text-center mb-14">
+        <div className="reveal text-center mb-14">
           <span className="label-text block mb-4">Guest reviews</span>
           <h2 className="heading-xl text-charcoal mb-5">What guests say</h2>
           <p className="text-taupe max-w-xl mx-auto font-light leading-relaxed">
@@ -21,7 +21,7 @@ export function ReviewsSection() {
           </p>
         </div>
 
-        <div className="max-w-3xl mx-auto bg-white border border-champagne p-8 md:p-12 grid grid-cols-1 md:grid-cols-[auto,1fr] gap-10 md:gap-14 items-center">
+        <div className="reveal max-w-3xl mx-auto bg-white border border-champagne p-8 md:p-12 grid grid-cols-1 md:grid-cols-[auto,1fr] gap-10 md:gap-14 items-center">
           {/* Rating */}
           <div className="text-center md:text-left md:pr-14 md:border-r md:border-champagne">
             <div className="font-serif text-7xl text-charcoal leading-none">{rating.toFixed(1)}</div>

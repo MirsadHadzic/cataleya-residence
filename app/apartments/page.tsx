@@ -2,8 +2,9 @@
 import { Metadata } from 'next'
 import Image from 'next/image'
 import Link from 'next/link'
-import { ArrowRight, BedDouble, Bath, Users, Maximize2 } from 'lucide-react'
+import { ArrowRight } from 'lucide-react'
 import { prisma } from '@/lib/prisma'
+import { ApartmentFacts } from '@/components/apartments/ApartmentFacts'
 
 export const metadata: Metadata = {
   title: 'Apartments in Ilidža near Sarajevo Airport',
@@ -46,7 +47,7 @@ export default async function ApartmentsPage() {
               {apartments.map((apt, i) => (
                 <div key={apt.id} className="grid grid-cols-1 lg:grid-cols-2 gap-12 lg:gap-20 items-center">
                   {/* Image -- always uses images[0] as cover, preserves order */}
-                  <div className={`relative ${i % 2 !== 0 ? 'lg:order-2' : ''}`}>
+                  <div className={`reveal relative ${i % 2 !== 0 ? 'lg:order-2' : ''}`}>
                     <div className="relative aspect-[4/3] overflow-hidden group">
                       <Image
                         src={apt.images[0] ?? FALLBACK_IMAGE}
@@ -64,7 +65,7 @@ export default async function ApartmentsPage() {
                   </div>
 
                   {/* Content */}
-                  <div className={i % 2 !== 0 ? 'lg:order-1' : ''}>
+                  <div className={`reveal ${i % 2 !== 0 ? 'lg:order-1' : ''}`}>
                     {apt.tagline && (
                       <span className="label-text text-taupe block mb-4">{apt.tagline}</span>
                     )}
@@ -81,20 +82,14 @@ export default async function ApartmentsPage() {
 
                     <p className="text-taupe font-light leading-relaxed mb-8">{apt.description}</p>
 
-                    {/* Specs */}
-                    <div className="grid grid-cols-4 gap-5 mb-8 pb-8 border-b border-champagne">
-                      {[
-                        { icon: BedDouble, value: `${apt.bedrooms} Bed` },
-                        { icon: Bath,      value: `${apt.bathrooms} Bath` },
-                        { icon: Users,     value: `${apt.maxGuests} Guests` },
-                        { icon: Maximize2, value: apt.size ? `${apt.size} m²` : 'Spacious' },
-                      ].map(({ icon: Icon, value }) => (
-                        <div key={value} className="flex flex-col gap-1">
-                          <Icon size={14} className="text-gold" strokeWidth={1.5} />
-                          <span className="text-charcoal text-xs font-sans font-light">{value}</span>
-                        </div>
-                      ))}
-                    </div>
+                    {/* Key facts */}
+                    <ApartmentFacts
+                      slug={apt.slug}
+                      size={apt.size}
+                      maxGuests={apt.maxGuests}
+                      bedrooms={apt.bedrooms}
+                      className="mb-8 pb-8 border-b border-champagne"
+                    />
 
                     {/* Amenities preview */}
                     <div className="flex flex-wrap gap-2 mb-8">
