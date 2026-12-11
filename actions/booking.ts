@@ -3,20 +3,27 @@
 import { z } from 'zod'
 import { prisma } from '@/lib/prisma'
 import { revalidatePath } from 'next/cache'
+import { getTranslations } from 'next-intl/server'
+import { routing } from '@/i18n/routing'
+import { revalidatePublicPages } from '@/lib/revalidate'
 import { sendBookingNotification, sendBookingRequestReceived } from '@/lib/email'
 import { checkAvailability, parseDateInput, validateStayDates } from '@/lib/availability'
 
-// Guest-facing messages are in English, the language of the website.
-const bookingSchema = z.object({
-  apartmentId: z.string().min(1, 'Please choose an apartment.'),
-  name: z.string().trim().min(2, 'Please enter your full name.'),
-  email: z.string().trim().min(1, 'Please enter your email address.').email('Please enter a valid email address.'),
-  phone: z.string().trim().min(6, 'Please enter your phone number with country code.'),
-  checkIn: z.string().min(1, 'Please choose a check-in date.'),
-  checkOut: z.string().min(1, 'Please choose a check-out date.'),
-  guests: z.coerce.number().min(1, 'At least 1 guest is required.').max(20),
-  message: z.string().trim().max(2000, 'Please keep the message under 2000 characters.').optional(),
-})
+type T = (key: string, values?: Record<string, string | number>) => string
+
+// Guest-facing messages are in the language of the page the form was sent from.
+function bookingSchema(t: T) {
+  return z.object({
+    apartmentId: z.string().min(1, t('errors.apartment')),
+    name: z.string().trim().min(2, t('errors.name')),
+    email: z.string().trim().min(1, t('errors.emailRequired')).email(t('errors.emailInvalid')),
+    phone: z.string().trim().min(6, t('errors.phone')),
+    checkIn: z.string().min(1, t('errors.checkIn')),
+    checkOut: z.string().min(1, t('errors.checkOut')),
+    guests: z.coerce.number().min(1, t('errors.guests')).max(20),
+    message: z.string().trim().max(2000, t('errors.messageLong')).optional(),
+  })
+}
 
 export type BookingFormState = {
   success: boolean
@@ -29,6 +36,9 @@ export async function submitBookingInquiry(
   _prevState: BookingFormState,
   formData: FormData
 ): Promise<BookingFormState> {
+  const requested = String(formData.get('locale') ?? '')
+  const locale = (routing.locales as readonly string[]).includes(requested) ? requested : routing.defaultLocale
+  const t: T = await getTranslations({ locale, namespace: 'booking' })
 
   const raw = {
     apartmentId: String(formData.get('apartmentId') ?? ''),
@@ -41,11 +51,11 @@ export async function submitBookingInquiry(
     message: String(formData.get('message') ?? '') || undefined,
   }
 
-  const validated = bookingSchema.safeParse(raw)
+  const validated = bookingSchema(t).safeParse(raw)
   if (!validated.success) {
     return {
       success: false,
-      message: 'Please check the highlighted fields.',
+      message: t('errors.checkFields'),
       errors: validated.error.flatten().fieldErrors,
     }
   }
@@ -57,11 +67,12 @@ export async function submitBookingInquiry(
 
   const dateCheck = validateStayDates(checkInDate, checkOutDate)
   if (!dateCheck.ok) {
-    const field = dateCheck.message.includes('past') ? 'checkIn' : 'checkOut'
+    const past = dateCheck.message.includes('past')
+    const text = past ? t('errors.checkInPast') : t('errors.checkOutAfter')
     return {
       success: false,
-      message: dateCheck.message,
-      errors: { [field]: [dateCheck.message] },
+      message: text,
+      errors: { [past ? 'checkIn' : 'checkOut']: [text] },
     }
   }
 
@@ -72,13 +83,13 @@ export async function submitBookingInquiry(
     })
 
     if (!apartment) {
-      return { success: false, message: 'This apartment could not be found.' }
+      return { success: false, message: t('errors.notFound') }
     }
 
     if (guests > apartment.maxGuests) {
       return {
         success: false,
-        message: `This apartment sleeps up to ${apartment.maxGuests} guests.`,
+        message: t('errors.tooMany', { count: apartment.maxGuests }),
         errors: { guests: [`The maximum is ${apartment.maxGuests} guests.`] },
       }
     }
@@ -89,11 +100,11 @@ export async function submitBookingInquiry(
     })
     if (!avail.available) {
       // The calendar may have been out of date: refresh it for the next visitor.
-      revalidatePath(`/apartments/${apartment.slug}`)
+      revalidatePublicPages()
       return {
         success: false,
         code: 'UNAVAILABLE',
-        message: 'These dates are not available.',
+        message: t('errors.unavailable'),
         errors: {
           checkIn: ['These dates overlap with an existing booking.'],
           checkOut: ['Please choose other dates.'],
@@ -140,18 +151,18 @@ export async function submitBookingInquiry(
     // The request is saved either way; only warn the guest if we (the hosts) weren't notified.
     // A failed guest confirmation is already logged by sendEmail.
     const emailWarning = !adminEmail.sent
-      ? ' Your request is saved, but our team was not notified automatically. For a faster reply, please message us on WhatsApp.'
+      ? ` ${t('notNotified')}`
       : ''
 
     return {
       success: true,
-      message: `Thank you, ${name}. We have received your booking request.${emailWarning}`,
+      message: `${t('thanks', { name })}${emailWarning}`,
     }
   } catch (error) {
     console.error('Booking error:', error)
     return {
       success: false,
-      message: 'Something went wrong. Please try again or contact us on WhatsApp.',
+      message: t('errors.generic'),
     }
   }
 }

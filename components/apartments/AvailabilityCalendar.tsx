@@ -5,6 +5,7 @@
 'use client'
 
 import { useState, useMemo } from 'react'
+import { useLocale, useTranslations } from 'next-intl'
 import { ChevronLeft, ChevronRight } from 'lucide-react'
 
 interface BookedRange {
@@ -16,12 +17,12 @@ interface Props {
   bookedRanges: BookedRange[]
 }
 
-const DAYS = ['Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa', 'Su']
-
-const MONTHS = [
-  'January','February','March','April','May','June',
-  'July','August','September','October','November','December',
-]
+// Weekday initials and month names in the page language, starting on Monday.
+function weekdayNames(locale: string): string[] {
+  const format = new Intl.DateTimeFormat(locale, { weekday: locale === 'ar' ? 'narrow' : 'short' })
+  // 1 January 2024 was a Monday
+  return Array.from({ length: 7 }, (_, i) => format.format(new Date(2024, 0, 1 + i)))
+}
 
 // Returns YYYY-MM-DD for a Date (local time, no timezone shift)
 function toDateKey(date: Date): string {
@@ -65,24 +66,29 @@ function MonthGrid({
   month,
   bookedSet,
   today,
+  locale,
 }: {
   year: number
   month: number
   bookedSet: Set<string>
   today: string
+  locale: string
 }) {
   const cells = getCalendarDays(year, month)
+  const days = useMemo(() => weekdayNames(locale), [locale])
+  const dayNumber = useMemo(() => new Intl.NumberFormat(locale), [locale])
+  const title = new Intl.DateTimeFormat(locale, { month: 'long', year: 'numeric' }).format(new Date(year, month, 1))
 
   return (
     <div>
       {/* Month label */}
       <p className="text-xs font-sans font-500 tracking-widest uppercase text-charcoal mb-3 text-center">
-        {MONTHS[month]} {year}
+        {title}
       </p>
 
       {/* Day headers */}
       <div className="grid grid-cols-7 mb-1">
-        {DAYS.map((d) => (
+        {days.map((d) => (
           <div
             key={d}
             className="text-center text-xs font-sans text-taupe/60 py-1 font-light"
@@ -126,7 +132,7 @@ function MonthGrid({
                 'relative',
                 isBooked && !isPast ? 'line-through decoration-taupe/40' : '',
               ].join(' ')}>
-                {date.getDate()}
+                {dayNumber.format(date.getDate())}
               </span>
             </div>
           )
@@ -137,6 +143,8 @@ function MonthGrid({
 }
 
 export function AvailabilityCalendar({ bookedRanges }: Props) {
+  const t = useTranslations('calendar')
+  const locale = useLocale()
   const today = new Date()
   const todayKey = toDateKey(today)
 
@@ -153,22 +161,22 @@ export function AvailabilityCalendar({ bookedRanges }: Props) {
   return (
     <div>
       <div className="flex items-center justify-between mb-5">
-        <h2 className="font-serif text-2xl text-charcoal">Availability</h2>
+        <h2 className="font-serif text-2xl text-charcoal">{t('title')}</h2>
         <div className="flex items-center gap-1">
           <button
             onClick={() => setOffset((o) => Math.max(0, o - 1))}
             disabled={offset === 0}
             className="p-1.5 text-taupe hover:text-charcoal disabled:opacity-30 transition-colors"
-            aria-label="Previous months"
+            aria-label={t('previous')}
           >
-            <ChevronLeft size={16} strokeWidth={1.5} />
+            <ChevronLeft size={16} strokeWidth={1.5} className="rtl:-scale-x-100" />
           </button>
           <button
             onClick={() => setOffset((o) => o + 1)}
             className="p-1.5 text-taupe hover:text-charcoal transition-colors"
-            aria-label="Next months"
+            aria-label={t('next')}
           >
-            <ChevronRight size={16} strokeWidth={1.5} />
+            <ChevronRight size={16} strokeWidth={1.5} className="rtl:-scale-x-100" />
           </button>
         </div>
       </div>
@@ -182,6 +190,7 @@ export function AvailabilityCalendar({ bookedRanges }: Props) {
             month={month}
             bookedSet={bookedSet}
             today={todayKey}
+            locale={locale}
           />
         ))}
       </div>
@@ -190,18 +199,16 @@ export function AvailabilityCalendar({ bookedRanges }: Props) {
       <div className="flex items-center gap-6 mt-5 pt-4 border-t border-champagne">
         <div className="flex items-center gap-2">
           <span className="w-4 h-4 bg-charcoal/8 border border-charcoal/10 inline-block" />
-          <span className="text-xs font-sans font-light text-taupe">Unavailable</span>
+          <span className="text-xs font-sans font-light text-taupe">{t('unavailable')}</span>
         </div>
         <div className="flex items-center gap-2">
           <span className="w-4 h-4 bg-ivory-warm border border-champagne-dark inline-block" />
-          <span className="text-xs font-sans font-light text-taupe">Available</span>
+          <span className="text-xs font-sans font-light text-taupe">{t('available')}</span>
         </div>
       </div>
 
       {/* Disclaimer */}
-      <p className="mt-4 text-xs font-sans font-light leading-relaxed" style={{ color: '#8A7F70' }}>
-        Availability shown is indicative. Final confirmation is provided after your booking request is reviewed.
-      </p>
+      <p className="mt-4 text-xs font-sans font-light leading-relaxed text-taupe">{t('note')}</p>
     </div>
   )
 }

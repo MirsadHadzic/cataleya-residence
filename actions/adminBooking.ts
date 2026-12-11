@@ -4,6 +4,7 @@
 import { z } from 'zod'
 import { prisma } from '@/lib/prisma'
 import { revalidatePath } from 'next/cache'
+import { revalidatePublicPages } from '@/lib/revalidate'
 import { redirect } from 'next/navigation'
 import { verifyAdminSession } from '@/lib/auth'
 import { checkAvailability, parseDateInput, validateStayDates } from '@/lib/availability'
@@ -11,7 +12,7 @@ import { sendBookingConfirmation } from '@/lib/email'
 
 // Public apartment pages show availability and prices: refresh them after every change.
 function refreshPublicApartmentPages() {
-  revalidatePath('/apartments/[slug]', 'page')
+  revalidatePublicPages()
 }
 
 // Feature 1: Manual booking
@@ -331,7 +332,7 @@ export async function confirmBooking(id: string): Promise<{ message: string }> {
     console.error(`Booking ${id} confirmed without a guest email address.`)
     revalidatePath('/admin/bookings')
     revalidatePath('/admin')
-    revalidatePath('/apartments')
+    revalidatePublicPages()
     refreshPublicApartmentPages()
     return { message: 'Rezervacija je potvrđena, ali gost nema unesenu e-mail adresu.' }
   }
@@ -348,7 +349,7 @@ export async function confirmBooking(id: string): Promise<{ message: string }> {
   revalidatePath('/admin/bookings')
   revalidatePath('/admin/inquiries')
   revalidatePath('/admin')
-  revalidatePath('/apartments')
+  revalidatePublicPages()
   refreshPublicApartmentPages()
   return {
     message: delivery.sent
@@ -365,6 +366,6 @@ export async function cancelBooking(id: string): Promise<void> {
   })
   revalidatePath('/admin/bookings')
   revalidatePath('/admin')
-  revalidatePath('/apartments')
+  revalidatePublicPages()
   refreshPublicApartmentPages()
 }

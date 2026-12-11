@@ -1,5 +1,6 @@
 // components/apartments/ApartmentFacts.tsx
 // Icon chips with the key numbers of an apartment: size, guests, bedrooms, beds.
+import { getTranslations } from 'next-intl/server'
 import { BedDouble, DoorClosed, Maximize2, Users } from 'lucide-react'
 import { countBeds, getLayout } from '@/lib/apartmentLayouts'
 
@@ -11,13 +12,14 @@ interface Props {
   className?: string
 }
 
-export function ApartmentFacts({ slug, size, maxGuests, bedrooms, className = '' }: Props) {
+export async function ApartmentFacts({ slug, size, maxGuests, bedrooms, className = '' }: Props) {
+  const t = await getTranslations('facts')
   const beds = countBeds(getLayout(slug))
   const facts = [
-    size ? { icon: Maximize2, text: `${size} m²` } : null,
-    { icon: Users, text: `Sleeps ${maxGuests}` },
-    { icon: DoorClosed, text: `${bedrooms} ${bedrooms === 1 ? 'bedroom' : 'bedrooms'}` },
-    beds ? { icon: BedDouble, text: `${beds} ${beds === 1 ? 'bed' : 'beds'}` } : null,
+    size ? { icon: Maximize2, text: t('size', { size }) } : null,
+    { icon: Users, text: t('sleeps', { count: maxGuests }) },
+    { icon: DoorClosed, text: t('bedrooms', { count: bedrooms }) },
+    beds ? { icon: BedDouble, text: t('beds', { count: beds }) } : null,
   ].filter((f): f is { icon: typeof Users; text: string } => f !== null)
 
   return (

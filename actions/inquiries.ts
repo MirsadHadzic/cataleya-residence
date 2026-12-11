@@ -3,6 +3,7 @@
 
 import { prisma } from '@/lib/prisma'
 import { revalidatePath } from 'next/cache'
+import { revalidatePublicPages } from '@/lib/revalidate'
 import { verifyAdminSession } from '@/lib/auth'
 import { sendBookingConfirmation } from '@/lib/email'
 import {
@@ -102,9 +103,9 @@ export async function convertInquiryToBooking(inquiryId: string): Promise<{ ok: 
   revalidatePath('/admin/inquiries')
   revalidatePath('/admin/bookings')
   revalidatePath('/admin')
-  revalidatePath('/apartments')
+  revalidatePublicPages()
   // The public calendar on the apartment page must show the new booking.
-  revalidatePath('/apartments/[slug]', 'page')
+  revalidatePublicPages()
   return {
     ok: true,
     message: emailResult.sent

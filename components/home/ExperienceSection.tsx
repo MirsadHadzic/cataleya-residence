@@ -1,43 +1,29 @@
 // components/home/ExperienceSection.tsx
 import Image from 'next/image'
+import { getTranslations } from 'next-intl/server'
 import { prisma } from '@/lib/prisma'
 
 export async function ExperienceSection() {
+  const t = await getTranslations('experience')
   // Guest capacity comes from the apartments in the database, so the claim stays true.
   const apartments = await prisma.apartment.findMany({
     where: { active: true },
     select: { maxGuests: true },
   })
-  const maxGuests = apartments.length > 0 ? Math.max(...apartments.map((a) => a.maxGuests)) : null
+  const maxGuests = apartments.length > 0 ? Math.max(...apartments.map((a) => a.maxGuests)) : 0
 
   const pillars = [
-    {
-      number: '01',
-      title: 'Close to the airport',
-      description:
-        'Sarajevo International Airport is 5 minutes away by car. Ideal for business trips, layovers, or early morning flights.',
-    },
-    {
-      number: '02',
-      title: 'Everything you need',
-      description:
-        'Free private parking, fast Wi-Fi, fully equipped kitchen, and a grocery store right in the building.',
-    },
-    {
-      number: '03',
-      title: 'Quiet and comfortable',
-      description: maxGuests
-        ? `Located in a calm residential area. Spacious apartments for up to ${maxGuests} guests, with separate bedrooms and living areas.`
-        : 'Located in a calm residential area. Spacious apartments with separate bedrooms and living areas.',
-    },
+    { number: '01', title: t('pillar1Title'), description: t('pillar1Text') },
+    { number: '02', title: t('pillar2Title'), description: t('pillar2Text') },
+    { number: '03', title: t('pillar3Title'), description: t('pillar3Text', { count: maxGuests }) },
   ]
 
   const points = [
-    '5 minutes from Sarajevo International Airport',
-    'Free private parking on-site',
-    'Grocery store in the building',
-    maxGuests ? `Spacious apartments for up to ${maxGuests} guests` : 'Spacious apartments',
-    'Quiet, safe residential neighborhood',
+    t('pointAirport'),
+    t('pointParking'),
+    t('pointGrocery'),
+    t('pointCapacity', { count: maxGuests }),
+    t('pointQuiet'),
   ]
 
   return (
@@ -51,26 +37,26 @@ export async function ExperienceSection() {
               {/* Folder name is case-sensitive on Vercel: "Cataleya-1", not "cataleya-1". */}
               <Image
                 src="/images/apartments/Cataleya-1/livingroom0.jpg"
-                alt="Living room in the Cataleya 1 apartment"
+                alt={t('imageAlt')}
                 fill
                 className="object-cover"
                 sizes="(max-width: 1024px) 100vw, 50vw"
               />
             </div>
             {/* Floating accent card */}
-            <div className="absolute -bottom-6 -right-6 bg-charcoal px-8 py-6 hidden md:block">
+            <div className="absolute -bottom-6 -end-6 bg-charcoal px-8 py-6 hidden md:block">
               <div className="font-serif text-3xl text-white mb-1">2024</div>
-              <div className="text-white/60 text-xs tracking-widest uppercase font-sans">Est. Sarajevo</div>
+              <div className="text-white/60 text-xs tracking-widest uppercase font-sans">{t('established')}</div>
             </div>
           </div>
 
           {/* Text */}
           <div>
-            <span className="label-text block mb-5">Why guests choose Cataleya</span>
+            <span className="label-text block mb-5">{t('label')}</span>
             <h2 className="heading-xl text-charcoal mb-8">
-              A practical choice
+              {t('titleLine1')}
               <br />
-              <em className="text-gold-deep">in a great location</em>
+              <em className="text-gold-deep">{t('titleLine2')}</em>
             </h2>
             <div className="space-y-4 text-taupe font-light leading-relaxed">
               {points.map((point) => (

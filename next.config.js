@@ -1,5 +1,9 @@
 /** @type {import('next').NextConfig} */
 
+// Translations: next-intl reads the language settings from i18n/request.ts.
+const createNextIntlPlugin = require('next-intl/plugin')
+const withNextIntl = createNextIntlPlugin('./i18n/request.ts')
+
 // Basic security headers for every response. A full Content-Security-Policy
 // is left for later because the site loads Metricool, Google Maps and Vercel scripts.
 const securityHeaders = [
@@ -19,4 +23,4 @@ const nextConfig = {
     return [{ source: '/:path*', headers: securityHeaders }]
   },
 }
-module.exports = nextConfig
+module.exports = withNextIntl(nextConfig)

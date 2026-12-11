@@ -12,14 +12,18 @@ export interface Bed {
 
 export interface Room {
   kind: 'bedroom' | 'living' | 'kitchen' | 'bathroom' | 'outdoor'
-  name: string
+  /** Message key in messages/*.json under "layout": room_<name>. */
+  name: 'bedroom' | 'bedroomN' | 'living' | 'kitchen' | 'kitchenette' | 'bathroom' | 'patio'
+  /** Number for "Bedroom 1", "Bedroom 2". */
+  n?: number
   beds?: Bed[]
+  /** Message key under "layout": note_<note>. */
   note?: string
 }
 
 export interface ApartmentLayout {
   rooms: Room[]
-  /** Shown next to the size, e.g. "First floor". */
+  /** Message key under "layout": floor_<floor>, e.g. "first". */
   floor?: string
   /** Optional drawn floor plan, e.g. '/images/apartments/cataleya-3/floor-plan.png'. */
   floorPlan?: { src: string; alt: string }
@@ -27,43 +31,39 @@ export interface ApartmentLayout {
   tourUrl?: string
 }
 
-export const BED_INFO: Record<BedKind, { label: string; plural: string; sleeps: number }> = {
-  king: { label: 'king-size bed', plural: 'king-size beds', sleeps: 2 },
-  double: { label: 'double bed', plural: 'double beds', sleeps: 2 },
-  single: { label: 'single bed', plural: 'single beds', sleeps: 1 },
-  sofa: { label: 'sofa bed', plural: 'sofa beds', sleeps: 1 },
-}
+/** How many people one bed sleeps. */
+export const BED_SLEEPS: Record<BedKind, number> = { king: 2, double: 2, single: 1, sofa: 1 }
 
 export const APARTMENT_LAYOUTS: Record<string, ApartmentLayout> = {
   // Cataleya 1
   'president-suite': {
     rooms: [
-      { kind: 'bedroom', name: 'Bedroom', beds: [{ kind: 'king', count: 1 }], note: 'Extra-long bed, wardrobe' },
-      { kind: 'living', name: 'Living room', beds: [{ kind: 'sofa', count: 2 }], note: 'Dining table, work desk, TV' },
-      { kind: 'kitchen', name: 'Kitchenette', note: 'Stovetop, coffee machine, kettle, fridge' },
-      { kind: 'bathroom', name: 'Bathroom', note: 'Shower, plus a second toilet' },
-      { kind: 'outdoor', name: 'Patio', note: 'Garden and mountain view' },
+      { kind: 'bedroom', name: 'bedroom', beds: [{ kind: 'king', count: 1 }], note: 'c1Bedroom' },
+      { kind: 'living', name: 'living', beds: [{ kind: 'sofa', count: 2 }], note: 'c1Living' },
+      { kind: 'kitchen', name: 'kitchenette', note: 'c1Kitchen' },
+      { kind: 'bathroom', name: 'bathroom', note: 'c1Bathroom' },
+      { kind: 'outdoor', name: 'patio', note: 'c1Patio' },
     ],
   },
   // Cataleya 2
   'maison-noire': {
-    floor: 'First floor',
+    floor: 'first',
     rooms: [
-      { kind: 'bedroom', name: 'Bedroom', beds: [{ kind: 'king', count: 1 }] },
-      { kind: 'living', name: 'Living room', beds: [{ kind: 'sofa', count: 2 }], note: 'Work desk, TV with streaming' },
-      { kind: 'kitchen', name: 'Kitchenette', note: 'Oven, stovetop, microwave, breakfast bar' },
-      { kind: 'bathroom', name: 'Bathroom', note: 'Spa bath and shower' },
+      { kind: 'bedroom', name: 'bedroom', beds: [{ kind: 'king', count: 1 }] },
+      { kind: 'living', name: 'living', beds: [{ kind: 'sofa', count: 2 }], note: 'c2Living' },
+      { kind: 'kitchen', name: 'kitchenette', note: 'c2Kitchen' },
+      { kind: 'bathroom', name: 'bathroom', note: 'c2Bathroom' },
     ],
   },
   // Cataleya 3
   'lumiere-apartment': {
-    floor: 'Upper floor, stairs only',
+    floor: 'upperStairs',
     rooms: [
-      { kind: 'bedroom', name: 'Bedroom 1', beds: [{ kind: 'king', count: 1 }] },
-      { kind: 'bedroom', name: 'Bedroom 2', beds: [{ kind: 'king', count: 1 }] },
-      { kind: 'living', name: 'Living room', beds: [{ kind: 'sofa', count: 2 }], note: 'Flat-screen TV, seating area' },
-      { kind: 'kitchen', name: 'Kitchen', note: 'Dishwasher, microwave, washing machine' },
-      { kind: 'bathroom', name: 'Bathroom', note: 'Shower, bathrobes, hairdryer' },
+      { kind: 'bedroom', name: 'bedroomN', n: 1, beds: [{ kind: 'king', count: 1 }] },
+      { kind: 'bedroom', name: 'bedroomN', n: 2, beds: [{ kind: 'king', count: 1 }] },
+      { kind: 'living', name: 'living', beds: [{ kind: 'sofa', count: 2 }], note: 'c3Living' },
+      { kind: 'kitchen', name: 'kitchen', note: 'c3Kitchen' },
+      { kind: 'bathroom', name: 'bathroom', note: 'c3Bathroom' },
     ],
   },
 }
@@ -78,13 +78,7 @@ export function countBeds(layout: ApartmentLayout | null): number | null {
   return layout.rooms.reduce((sum, room) => sum + (room.beds ?? []).reduce((s, b) => s + b.count, 0), 0)
 }
 
-/** "1 king-size bed", "2 sofa beds" */
-export function bedText(bed: Bed): string {
-  const info = BED_INFO[bed.kind]
-  return `${bed.count} ${bed.count === 1 ? info.label : info.plural}`
-}
-
 /** How many people the beds in a room sleep. */
 export function roomSleeps(room: Room): number {
-  return (room.beds ?? []).reduce((sum, b) => sum + b.count * BED_INFO[b.kind].sleeps, 0)
+  return (room.beds ?? []).reduce((sum, b) => sum + b.count * BED_SLEEPS[b.kind], 0)
 }

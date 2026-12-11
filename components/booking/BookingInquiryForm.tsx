@@ -1,6 +1,7 @@
 'use client'
 
-import Link from 'next/link'
+import { useLocale, useTranslations } from 'next-intl'
+import { Link } from '@/i18n/navigation'
 import { useActionState, useState, useCallback } from 'react'
 import { submitBookingInquiry, BookingFormState } from '@/actions/booking'
 import { CheckCircle, AlertCircle, Loader2, MessageCircle, Phone } from 'lucide-react'
@@ -39,22 +40,18 @@ function getTodayTomorrow() {
   return { today: fmt(today), tomorrow: fmt(tomorrow) }
 }
 
-// "14 March 2026"
-function formatEuropean(dateStr: string): string {
+// "14 March 2026" in the page language
+function formatLong(dateStr: string, locale: string): string {
   if (!dateStr) return ''
   const d = new Date(dateStr + 'T00:00:00')
-  return d.toLocaleDateString('en-GB', {
-    day: 'numeric',
-    month: 'long',
-    year: 'numeric',
-  })
+  return d.toLocaleDateString(locale, { day: 'numeric', month: 'long', year: 'numeric' })
 }
 
 // "14 Mar"
-function formatShort(dateStr: string): string {
+function formatShort(dateStr: string, locale: string): string {
   if (!dateStr) return ''
   const d = new Date(dateStr + 'T00:00:00')
-  return d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })
+  return d.toLocaleDateString(locale, { day: 'numeric', month: 'short' })
 }
 
 function getNights(checkIn: string, checkOut: string): number {
@@ -63,8 +60,8 @@ function getNights(checkIn: string, checkOut: string): number {
   return Math.max(0, Math.round(diff / (1000 * 60 * 60 * 24)))
 }
 
-function formatPrice(amount: number): string {
-  return new Intl.NumberFormat('en-IE', {
+function formatPrice(amount: number, locale: string): string {
+  return new Intl.NumberFormat(locale === 'en' ? 'en-IE' : locale, {
     style: 'currency',
     currency: 'EUR',
     minimumFractionDigits: 0,
@@ -117,6 +114,8 @@ export function BookingInquiryForm({
   pricePerNight,
   seasons = [],
 }: Props) {
+  const t = useTranslations('booking')
+  const locale = useLocale()
   const [state, formAction, isPending] = useActionState(submitBookingInquiry, initialState)
   const { today, tomorrow } = getTodayTomorrow()
 
@@ -139,14 +138,14 @@ export function BookingInquiryForm({
 
   // Build WhatsApp prefilled message for success state
   const successWhatsApp = useCallback(() => {
-    const msg =
-      `Hello, I just submitted a booking request for ${apartmentName}.\n` +
-      `Check-in: ${formatEuropean(submitted.checkIn)}\n` +
-      `Check-out: ${formatEuropean(submitted.checkOut)}\n` +
-      `Guests: ${submitted.guests}\n` +
-      `Could you please confirm availability?`
+    const msg = t('whatsappMessage', {
+      name: apartmentName,
+      checkIn: formatLong(submitted.checkIn, locale),
+      checkOut: formatLong(submitted.checkOut, locale),
+      guests: submitted.guests,
+    })
     return getWhatsAppUrl(msg)
-  }, [submitted, apartmentName])
+  }, [submitted, apartmentName, locale, t])
 
   const isUnavailableError = !state.success && state.code === 'UNAVAILABLE'
 
@@ -158,12 +157,12 @@ export function BookingInquiryForm({
       <div className="space-y-6" role="status">
         <div className="flex flex-col items-center text-center py-4 gap-3">
           <CheckCircle size={36} className="text-gold-deep" strokeWidth={1.5} />
-          <h3 className="font-serif text-xl text-charcoal">Your request has been sent</h3>
+          <h3 className="font-serif text-xl text-charcoal">{t('sentTitle')}</h3>
           <p className="text-taupe text-sm font-sans font-light leading-relaxed">
             {state.message}
           </p>
           <p className="text-taupe text-xs font-sans font-light">
-            We will reply personally within 24 hours – usually much sooner.
+            {t('replyPromise')}
           </p>
         </div>
 
@@ -176,7 +175,7 @@ export function BookingInquiryForm({
             className="flex items-center justify-center gap-2 w-full py-3 bg-[#25D366] text-charcoal text-xs font-sans tracking-widest uppercase transition-opacity hover:opacity-90"
           >
             <MessageCircle size={14} strokeWidth={2} />
-            Confirm via WhatsApp
+            {t('confirmWhatsApp')}
           </a>
         </div>
       </div>
@@ -195,6 +194,7 @@ export function BookingInquiryForm({
         className="space-y-4"
       >
         <input type="hidden" name="apartmentId" value={apartmentId} />
+        <input type="hidden" name="locale" value={locale} />
 
         {/* Unavailability error with contact buttons */}
         {isUnavailableError && (
@@ -202,7 +202,7 @@ export function BookingInquiryForm({
             <div className="flex items-start gap-2 p-3 border border-champagne-dark bg-champagne/30">
               <AlertCircle size={14} className="text-gold-deep mt-0.5 flex-shrink-0" />
               <p className="text-charcoal text-xs font-sans font-light leading-relaxed">
-                These dates are not available. Please choose other dates or contact us for help.
+                {t('unavailable')}
               </p>
             </div>
             <div className="grid grid-cols-2 gap-2">
@@ -238,7 +238,7 @@ export function BookingInquiryForm({
         <div className="grid grid-cols-2 gap-3">
           <div>
             <label htmlFor="booking-check-in" className={labelClass}>
-              Check In
+              {t('checkIn')}
             </label>
             <input
               id="booking-check-in"
@@ -256,7 +256,7 @@ export function BookingInquiryForm({
           </div>
           <div>
             <label htmlFor="booking-check-out" className={labelClass}>
-              Check Out
+              {t('checkOut')}
             </label>
             <input
               id="booking-check-out"
@@ -278,22 +278,22 @@ export function BookingInquiryForm({
         {showSummary && (
           <div className="bg-champagne/40 border border-champagne-dark px-4 py-3 space-y-1">
             <p className="text-xs font-sans tracking-widest uppercase text-taupe mb-2">
-              Your Stay
+              {t('yourStay')}
             </p>
             <p className="font-serif text-charcoal text-sm">
-              {formatShort(checkIn)} &ndash; {formatShort(checkOut)}
+              {formatShort(checkIn, locale)} &ndash; {formatShort(checkOut, locale)}
             </p>
             <div className="flex items-center justify-between">
               <span className="text-taupe text-xs font-sans font-light">
-                {nights} {nights === 1 ? 'night' : 'nights'} × {formatPrice(nightly.price)}
+                {t('nightsTimesPrice', { count: nights, price: formatPrice(nightly.price, locale) })}
                 {nightly.label ? ` (${nightly.label})` : ''}
               </span>
               <span className="font-serif text-charcoal text-sm">
-                {formatPrice(totalPrice)}
+                {formatPrice(totalPrice, locale)}
               </span>
             </div>
             <p className="text-taupe text-[11px] font-sans font-light pt-1">
-              We confirm the final price for your dates in our reply.
+              {t('finalPrice')}
             </p>
           </div>
         )}
@@ -302,10 +302,10 @@ export function BookingInquiryForm({
         <div>
           <div className="flex items-center justify-between mb-1.5">
             <label htmlFor="booking-guests" className="block text-xs font-sans tracking-widest uppercase text-taupe">
-              Guests
+              {t('guests')}
             </label>
             <span className="text-xs font-sans font-light text-taupe">
-              Up to {maxGuests} guests
+              {t('upToGuests', { count: maxGuests })}
             </span>
           </div>
           <select
@@ -317,7 +317,7 @@ export function BookingInquiryForm({
           >
             {Array.from({ length: maxGuests }, (_, i) => i + 1).map((n) => (
               <option key={n} value={n}>
-                {n} {n === 1 ? 'Guest' : 'Guests'}
+                {t('guestOption', { count: n })}
               </option>
             ))}
           </select>
@@ -329,8 +329,8 @@ export function BookingInquiryForm({
             <div className="mt-2 flex items-center gap-2 px-3 py-2" style={{ background: '#F8F5EF', border: '1px solid #E8E0D2' }}>
               <span className="text-xs text-gold-deep" aria-hidden="true">&#9733;</span>
               <p className="text-xs font-sans font-light text-charcoal">
-                Master bedroom included
-                <span className="ml-1 font-light text-taupe">– additional bedroom unlocked</span>
+                {t('masterBedroom')}
+                <span className="ms-1 font-light text-taupe">{t('masterBedroomNote')}</span>
               </p>
             </div>
           )}
@@ -341,7 +341,7 @@ export function BookingInquiryForm({
         {/* Full Name */}
         <div>
           <label htmlFor="booking-name" className={labelClass}>
-            Full Name
+            {t('fullName')}
           </label>
           <input
             id="booking-name"
@@ -349,7 +349,7 @@ export function BookingInquiryForm({
             type="text"
             required
             autoComplete="name"
-            placeholder="Your full name"
+            placeholder={t('namePlaceholder')}
             className="input-luxury-box w-full"
           />
           {err.name && (
@@ -360,7 +360,7 @@ export function BookingInquiryForm({
         {/* Email */}
         <div>
           <label htmlFor="booking-email" className={labelClass}>
-            Email
+            {t('email')}
           </label>
           <input
             id="booking-email"
@@ -368,7 +368,7 @@ export function BookingInquiryForm({
             type="email"
             required
             autoComplete="email"
-            placeholder="your@email.com"
+            placeholder={t('emailPlaceholder')}
             className="input-luxury-box w-full"
           />
           {err.email && (
@@ -379,7 +379,7 @@ export function BookingInquiryForm({
         {/* Phone */}
         <div>
           <label htmlFor="booking-phone" className={labelClass}>
-            Phone <span className="normal-case tracking-normal text-taupe">(with country code)</span>
+            {t('phone')} <span className="normal-case tracking-normal text-taupe">{t('phoneHint')}</span>
           </label>
           <input
             id="booking-phone"
@@ -387,7 +387,7 @@ export function BookingInquiryForm({
             type="tel"
             required
             autoComplete="tel"
-            placeholder="e.g. +49 151 2345 6789"
+            placeholder={t('phonePlaceholder')}
             className="input-luxury-box w-full"
           />
           {err.phone && (
@@ -398,14 +398,14 @@ export function BookingInquiryForm({
         {/* Message */}
         <div>
           <label htmlFor="booking-message" className={labelClass}>
-            Message{' '}
-            <span className="normal-case tracking-normal text-taupe">(optional)</span>
+            {t('message')}{' '}
+            <span className="normal-case tracking-normal text-taupe">{t('optional')}</span>
           </label>
           <textarea
             id="booking-message"
             name="message"
             rows={3}
-            placeholder="Arrival time, special requests or questions..."
+            placeholder={t('messagePlaceholder')}
             className="input-luxury-box w-full resize-none"
           />
         </div>
@@ -420,21 +420,21 @@ export function BookingInquiryForm({
           {isPending ? (
             <>
               <Loader2 size={13} className="animate-spin" />
-              Sending...
+              {t('sending')}
             </>
           ) : (
-            'Reserve Your Stay'
+            t('submit')
           )}
         </button>
 
         {/* Trust and privacy */}
         <p className="text-center text-xs font-sans font-light text-taupe">
-          No payment required now
+          {t('noPayment')}
         </p>
         <p className="text-center text-[11px] font-sans font-light text-taupe leading-relaxed">
-          We use your details only to answer this request.{' '}
+          {t('privacyNote')}{' '}
           <Link href="/privacy" className="underline underline-offset-2 hover:text-gold-deep">
-            Privacy policy
+            {t('privacyLink')}
           </Link>
         </p>
       </form>
@@ -442,7 +442,7 @@ export function BookingInquiryForm({
       {/* Contact shortcuts */}
       <div className="pt-2 border-t border-champagne-dark">
         <p className="text-xs font-sans tracking-widest uppercase text-taupe text-center mb-3">
-          Or contact us instantly
+          {t('orContact')}
         </p>
         <div className="grid grid-cols-3 gap-2">
           <a
@@ -466,10 +466,10 @@ export function BookingInquiryForm({
           <a
             href={CONTACT.phoneHref}
             className="flex flex-col items-center gap-1.5 py-3 border border-champagne-dark hover:border-gold hover:text-gold-deep transition-all duration-300 text-taupe"
-            title="Call us"
+            title={t('callUs')}
           >
             <Phone size={16} strokeWidth={1.5} />
-            <span className="text-xs font-sans font-light">Call</span>
+            <span className="text-xs font-sans font-light">{t('call')}</span>
           </a>
         </div>
       </div>

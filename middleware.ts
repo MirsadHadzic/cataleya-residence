@@ -1,7 +1,12 @@
 // middleware.ts
 import { NextResponse } from 'next/server'
 import type { NextRequest } from 'next/server'
+import createIntlMiddleware from 'next-intl/middleware'
 import { getSessionSecret, verifyToken } from './lib/auth'
+import { routing } from './i18n/routing'
+
+// Public pages: picks the language from the URL (or the browser on the first visit).
+const intlMiddleware = createIntlMiddleware(routing)
 
 async function hasValidSession(request: NextRequest): Promise<boolean> {
   const token = request.cookies.get('admin_session')?.value
@@ -13,6 +18,10 @@ async function hasValidSession(request: NextRequest): Promise<boolean> {
 
 export async function middleware(request: NextRequest) {
   const { pathname } = request.nextUrl
+
+  if (pathname !== '/admin' && !pathname.startsWith('/admin/')) {
+    return intlMiddleware(request)
+  }
 
   // Handle case where user visits login page
   if (pathname === '/admin/login') {
@@ -35,5 +44,11 @@ export async function middleware(request: NextRequest) {
 
 // Config to specify the matcher
 export const config = {
-  matcher: ['/admin/:path*'],
+  matcher: [
+    // Admin (every path, including ones containing a dot)
+    '/admin',
+    '/admin/:path*',
+    // Public pages; skips API routes, Next.js internals and files such as /robots.txt
+    '/((?!api|admin|_next|_vercel|.*\\..*).*)',
+  ],
 }

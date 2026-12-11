@@ -1,17 +1,30 @@
-// app/(public)/privacy/page.tsx
+// app/[locale]/(public)/privacy/page.tsx
 import { Metadata } from 'next'
+import { getFormatter, getTranslations, setRequestLocale } from 'next-intl/server'
 import { LegalPage, LegalSection } from '@/components/legal/LegalPage'
+import { languageAlternates, localePath } from '@/i18n/routing'
 import { ADDRESS, CONTACT } from '@/lib/site'
 
-export const metadata: Metadata = {
-  title: 'Privacy Policy',
-  description: 'How Cataleya Residence collects, uses and protects the personal data of guests and website visitors.',
-  alternates: { canonical: '/privacy' },
+type Props = { params: Promise<{ locale: string }> }
+
+export async function generateMetadata({ params }: Props): Promise<Metadata> {
+  const { locale } = await params
+  const t = await getTranslations({ locale, namespace: 'legal' })
+  return {
+    title: t('privacyTitle'),
+    description: t('privacyDescription'),
+    alternates: { canonical: localePath(locale, '/privacy'), languages: languageAlternates('/privacy') },
+  }
 }
 
-export default function PrivacyPage() {
+export default async function PrivacyPage({ params }: Props) {
+  const { locale } = await params
+  setRequestLocale(locale)
+  const t = await getTranslations('legal')
+  const format = await getFormatter()
+  const updated = t('updated', { date: format.dateTime(new Date(2026, 11, 11), { dateStyle: 'long' }) })
   return (
-    <LegalPage eyebrow="Legal" title="Privacy Policy" updated="11 December 2026">
+    <LegalPage eyebrow={t('eyebrow')} title={t('privacyTitle')} updated={updated} notice={locale === 'en' ? undefined : t('englishOnly')}>
       <LegalSection title="Who we are">
         <p>
           Cataleya Residence rents apartments at {ADDRESS.street}, {ADDRESS.postalCode} {ADDRESS.locality},{' '}

@@ -38,12 +38,11 @@ Open http://localhost:3000 — admin panel at `/admin/login`.
    ```bash
    npx prisma db push
    ```
-   For an existing Cataleya database, update the apartment names, images, and nightly rates without deleting booking data:
-   ```bash
-   npm run db:update-apartments
-   ```
-   This renames the apartments to Cataleya 1 (€90/night), Cataleya 2 (€80/night) and Cataleya 3 (€70/night).
-   Do not run `db:seed` against a live database; it deletes existing reservations.
+   Do not run `db:update-apartments` any more: it is outdated and would rename the live apartments
+   (on the live site maison-noire is Cataleya 2 at €70 and lumiere-apartment is Cataleya 3 at €80).
+   Apartment texts and facts are updated with `npm run content:apply` (see "Apartment content").
+   Do not run `db:seed` against a live database; it deletes existing reservations (it refuses unless
+   `SEED_ALLOW_RESET=1` is set in production).
 
 ## Git LFS
 
@@ -53,3 +52,30 @@ Large images and videos are stored with Git LFS. Install [Git LFS](https://git-l
 git lfs install
 git clone https://github.com/MirsadHadzic/cataleya-residence.git
 ```
+
+## Languages
+
+The public site is in English (current URLs, no prefix), Bosnian (`/bs`), German (`/de`),
+Turkish (`/tr`) and Arabic (`/ar`, right to left). The admin stays in Bosnian.
+
+- Interface texts: `messages/<language>.json`. Every file has the same keys as `messages/en.json`;
+  a missing key falls back to English.
+- Apartment texts: English is edited in the admin. The other languages are in
+  `content/apartmentTranslations.ts` and are shown only while the English text in the admin
+  still matches `prisma/apartment-content.json`, so an edit in the admin is never hidden by an
+  old translation (it shows in English until the translation is updated).
+- Routes, language names and helpers: `i18n/routing.ts`. Language detection and the admin login
+  check share `middleware.ts`.
+
+## Apartment content
+
+`prisma/apartment-content.json` holds the checked apartment texts and facts (Booking.com listings,
+11 December 2026). On a production build `scripts/apply-apartment-content.mjs` writes them into the
+database once, only for apartments that still have the old template text, and never touches prices.
+Run it by hand with `npm run content:apply` (needs `DATABASE_URL`).
+
+## Getting here, Nearby, Sarajevo, FAQ
+
+Places, travel times and map routes are in `lib/locationGuide.ts` (routes and coordinates
+© OpenStreetMap contributors); their names and descriptions are in `messages/*.json`.
+

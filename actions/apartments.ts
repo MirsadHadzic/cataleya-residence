@@ -4,6 +4,7 @@
 import { z } from 'zod'
 import { prisma } from '@/lib/prisma'
 import { revalidatePath } from 'next/cache'
+import { revalidatePublicPages } from '@/lib/revalidate'
 import { redirect } from 'next/navigation'
 import { verifyAdminSession } from '@/lib/auth'
 
@@ -67,9 +68,7 @@ export async function createApartmentAction(
   }
 
   await prisma.apartment.create({ data: parsed.data })
-
-  revalidatePath('/')
-  revalidatePath('/apartments')
+  revalidatePublicPages()
   revalidatePath('/admin/apartments')
   redirect('/admin/apartments')
 }
@@ -97,10 +96,7 @@ export async function updateApartmentAction(
   }
 
   await prisma.apartment.update({ where: { id }, data: parsed.data })
-
-  revalidatePath('/')
-  revalidatePath('/apartments')
-  revalidatePath(`/apartments/${parsed.data.slug}`)
+  revalidatePublicPages()
   revalidatePath('/admin/apartments')
   return { success: true, message: 'Apartman je uspješno ažuriran.' }
 }
@@ -108,7 +104,6 @@ export async function updateApartmentAction(
 export async function deleteApartmentAction(id: string): Promise<void> {
   await verifyAdminSession()
   await prisma.apartment.delete({ where: { id } })
-  revalidatePath('/')
-  revalidatePath('/apartments')
+  revalidatePublicPages()
   revalidatePath('/admin/apartments')
 }

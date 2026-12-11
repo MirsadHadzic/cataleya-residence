@@ -1,33 +1,17 @@
-// app/not-found.tsx -- branded 404 for any unknown address
-import Link from 'next/link'
+// app/not-found.tsx
+// Fallback for addresses outside the language routes. Pages in a language use app/[locale]/not-found.tsx.
+import './globals.css'
 
-export const metadata = {
-  title: 'Page not found',
-  robots: { index: false },
-}
-
-export default function NotFound() {
+export default function GlobalNotFound() {
   return (
-    <main className="min-h-screen bg-ivory flex items-center justify-center px-5">
-      <div className="text-center max-w-md">
-        <Link href="/" className="inline-flex flex-col leading-none mb-10">
-          <span className="text-xs font-sans font-medium tracking-[0.25em] uppercase text-gold">Cataleya</span>
-          <span className="font-serif text-2xl text-charcoal">Residence</span>
-        </Link>
-        <span className="label-text block mb-6">404</span>
-        <h1 className="heading-lg text-charcoal mb-5">This page does not exist</h1>
-        <p className="text-taupe font-light leading-relaxed mb-10">
-          The address may be mistyped or the page may have moved.
-        </p>
-        <div className="flex flex-col sm:flex-row gap-3 justify-center">
-          <Link href="/" className="btn-primary text-sm">
-            Home
-          </Link>
-          <Link href="/apartments" className="btn-outline text-sm">
-            View apartments
-          </Link>
+    <html lang="en">
+      <body className="min-h-screen flex items-center justify-center bg-ivory text-center px-6">
+        <div>
+          <p className="label-text mb-4">404</p>
+          <h1 className="font-serif text-4xl text-charcoal mb-6">This page does not exist</h1>
+          <a href="/" className="btn-primary">Back to the home page</a>
         </div>
-      </div>
-    </main>
+      </body>
+    </html>
   )
 }

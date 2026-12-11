@@ -1,17 +1,30 @@
-// app/(public)/terms/page.tsx
+// app/[locale]/(public)/terms/page.tsx
 import { Metadata } from 'next'
+import { getFormatter, getTranslations, setRequestLocale } from 'next-intl/server'
 import { LegalPage, LegalSection } from '@/components/legal/LegalPage'
+import { languageAlternates, localePath } from '@/i18n/routing'
 import { ADDRESS, CONTACT } from '@/lib/site'
 
-export const metadata: Metadata = {
-  title: 'Booking Terms',
-  description: 'How booking requests, prices, payment and cancellations work at Cataleya Residence.',
-  alternates: { canonical: '/terms' },
+type Props = { params: Promise<{ locale: string }> }
+
+export async function generateMetadata({ params }: Props): Promise<Metadata> {
+  const { locale } = await params
+  const t = await getTranslations({ locale, namespace: 'legal' })
+  return {
+    title: t('termsTitle'),
+    description: t('termsDescription'),
+    alternates: { canonical: localePath(locale, '/terms'), languages: languageAlternates('/terms') },
+  }
 }
 
-export default function TermsPage() {
+export default async function TermsPage({ params }: Props) {
+  const { locale } = await params
+  setRequestLocale(locale)
+  const t = await getTranslations('legal')
+  const format = await getFormatter()
+  const updated = t('updated', { date: format.dateTime(new Date(2026, 11, 11), { dateStyle: 'long' }) })
   return (
-    <LegalPage eyebrow="Legal" title="Booking Terms" updated="11 December 2026">
+    <LegalPage eyebrow={t('eyebrow')} title={t('termsTitle')} updated={updated} notice={locale === 'en' ? undefined : t('englishOnly')}>
       <LegalSection title="Booking requests">
         <p>
           Sending the form on this website is a booking request, not a confirmed booking. We reply by

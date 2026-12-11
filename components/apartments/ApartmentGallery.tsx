@@ -2,6 +2,7 @@
 'use client'
 
 import { useState, useCallback, useRef } from 'react'
+import { useTranslations } from 'next-intl'
 import Image from 'next/image'
 import Lightbox from 'yet-another-react-lightbox'
 import 'yet-another-react-lightbox/styles.css'
@@ -33,6 +34,7 @@ function mosaicClass(index: number, count: number): string {
 }
 
 export function ApartmentGallery({ images, name }: Props) {
+  const t = useTranslations('gallery')
   const [open, setOpen] = useState(false)
   const [index, setIndex] = useState(0)
   const [current, setCurrent] = useState(0)
@@ -46,13 +48,14 @@ export function ApartmentGallery({ images, name }: Props) {
   // Which photo is in view in the phone strip, for the "3 / 9" counter.
   const onStripScroll = useCallback(() => {
     const el = strip.current
-    if (el && el.clientWidth > 0) setCurrent(Math.round(el.scrollLeft / el.clientWidth))
+    // scrollLeft is negative on right-to-left pages
+    if (el && el.clientWidth > 0) setCurrent(Math.round(Math.abs(el.scrollLeft) / el.clientWidth))
   }, [])
 
   if (!images || images.length === 0) {
     return (
       <div className="w-full h-64 bg-champagne flex items-center justify-center mt-20 md:mt-24">
-        <span className="text-taupe text-sm font-sans">No images available</span>
+        <span className="text-taupe text-sm font-sans">{t('none')}</span>
       </div>
     )
   }
@@ -73,7 +76,7 @@ export function ApartmentGallery({ images, name }: Props) {
           ref={strip}
           onScroll={onStripScroll}
           className="flex overflow-x-auto snap-x snap-mandatory scrollbar-none md:grid md:grid-cols-4 md:grid-rows-2 md:gap-2 md:h-[460px] lg:h-[560px] md:overflow-hidden"
-          aria-label={`${name} photos`}
+          aria-label={t('photos', { name })}
         >
           {images.map((img, i) => (
             <button
@@ -81,11 +84,11 @@ export function ApartmentGallery({ images, name }: Props) {
               type="button"
               onClick={() => openAt(i)}
               className={`relative shrink-0 w-full aspect-[4/3] snap-center overflow-hidden group md:w-auto md:aspect-auto ${mosaicClass(i, shown)}`}
-              aria-label={`Open photo ${i + 1} of ${total}`}
+              aria-label={t('open', { n: i + 1, total })}
             >
               <Image
                 src={img}
-                alt={i === 0 ? `${name} – main view` : `${name} – photo ${i + 1}`}
+                alt={i === 0 ? t('mainAlt', { name }) : t('photoAlt', { name, n: i + 1 })}
                 fill
                 priority={i === 0}
                 className="object-cover transition-transform duration-700 ease-out md:group-hover:scale-105"
@@ -97,7 +100,7 @@ export function ApartmentGallery({ images, name }: Props) {
         </div>
 
         {/* Phones: position in the strip */}
-        <span className="md:hidden absolute bottom-3 right-3 bg-charcoal/80 text-white text-xs font-sans px-2.5 py-1" aria-hidden="true">
+        <span className="md:hidden absolute bottom-3 end-3 bg-charcoal/80 text-white text-xs font-sans px-2.5 py-1" aria-hidden="true">
           {current + 1} / {total}
         </span>
 
@@ -105,10 +108,10 @@ export function ApartmentGallery({ images, name }: Props) {
         <button
           type="button"
           onClick={() => openAt(0)}
-          className="hidden md:flex absolute bottom-4 right-12 lg:right-16 items-center gap-2 bg-ivory/90 backdrop-blur-sm px-4 py-2.5 text-charcoal text-xs font-sans tracking-widest uppercase shadow-luxury hover:bg-ivory transition-colors duration-300"
+          className="hidden md:flex absolute bottom-4 end-12 lg:end-16 items-center gap-2 bg-ivory/90 backdrop-blur-sm px-4 py-2.5 text-charcoal text-xs font-sans tracking-widest uppercase shadow-luxury hover:bg-ivory transition-colors duration-300"
         >
           <Images size={14} strokeWidth={1.5} aria-hidden="true" />
-          {total > 1 ? `Show all ${total} photos` : 'View photo'}
+          {total > 1 ? t('showAll', { count: total }) : t('viewPhoto')}
         </button>
       </div>
 

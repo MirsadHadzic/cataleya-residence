@@ -1,14 +1,16 @@
-// app/apartments/[slug]/page.tsx
+// app/[locale]/apartments/[slug]/page.tsx
 import { notFound } from 'next/navigation'
 import { Metadata } from 'next'
-import Link from 'next/link'
+import { getFormatter, getTranslations, setRequestLocale } from 'next-intl/server'
+import { Link } from '@/i18n/navigation'
+import { languageAlternates, localePath } from '@/i18n/routing'
+import { localizeApartment } from '@/lib/localizeApartment'
 import { prisma } from '@/lib/prisma'
 import { BookingInquiryForm } from '@/components/booking/BookingInquiryForm'
 import { BookingSignalBadge } from '@/components/apartments/BookingSignalBadge'
 import { AvailabilityCalendar } from '@/components/apartments/AvailabilityCalendar'
 import { ApartmentGallery } from '@/components/apartments/ApartmentGallery'
 import { ApartmentLayout } from '@/components/apartments/ApartmentLayout'
-import { amenityIcon } from '@/components/apartments/amenityIcon'
 import { getLayout } from '@/lib/apartmentLayouts'
 import { getBookingSignal } from '@/lib/bookingSignals'
 import { getWhatsAppUrl } from '@/lib/utils'
@@ -24,7 +26,7 @@ import {
 // --- Types ------------------------------------------------------------------
 
 interface Props {
-  params: Promise<{ slug: string }>
+  params: Promise<{ slug: string; locale: string }>
 }
 
 // --- Caching ------------------------------------------------------------------
@@ -42,27 +44,30 @@ function previewImage(src: string) {
 }
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
-  const { slug } = await params
+  const { slug, locale } = await params
+  const t = await getTranslations({ locale, namespace: 'meta' })
   const apartment = await prisma.apartment.findUnique({
     where: { slug: slug },
-    select: { name: true, description: true, images: true },
+    select: { name: true, slug: true, tagline: true, description: true, longDescription: true, amenities: true, images: true },
   })
 
   if (!apartment) {
-    return { title: 'Apartment Not Found' }
+    return { title: t('apartmentNotFound') }
   }
 
-  const title = `${apartment.name} – Apartment in Ilidža near Sarajevo Airport`
+  const title = t('apartmentTitle', { name: apartment.name })
+  const { description } = localizeApartment(apartment, locale)
+  const path = `/apartments/${slug}`
 
   return {
     title,
-    description: apartment.description,
-    alternates: { canonical: `/apartments/${slug}` },
+    description,
+    alternates: { canonical: localePath(locale, path), languages: languageAlternates(path) },
     openGraph: {
       type: 'website',
       title,
-      description: apartment.description,
-      url: `/apartments/${slug}`,
+      description,
+      url: localePath(locale, path),
       images: apartment.images[0] ? [{ url: previewImage(apartment.images[0]) }] : [],
     },
   }
@@ -81,7 +86,10 @@ export async function generateStaticParams() {
 // --- Page --------------------------------------------------------------------
 
 export default async function ApartmentDetailPage({ params }: Props) {
-  const { slug } = await params
+  const { slug, locale } = await params
+  setRequestLocale(locale)
+  const t = await getTranslations('apartment')
+  const format = await getFormatter()
 
   const apartment = await prisma.apartment.findUnique({
     where: { slug: slug },
@@ -139,11 +147,8 @@ export default async function ApartmentDetailPage({ params }: Props) {
 
   // With seasonal prices the card shows the lowest nightly price ("from").
   const lowestPrice = Math.min(apartment.pricePerNight, ...seasons.map((s) => s.pricePerNight))
-  const priceFormatted = new Intl.NumberFormat('en-IE', {
-    style: 'currency',
-    currency: 'EUR',
-    minimumFractionDigits: 0,
-  }).format(lowestPrice)
+  const priceFormatted = format.number(lowestPrice, { style: 'currency', currency: 'EUR', maximumFractionDigits: 0 })
+  const texts = localizeApartment(apartment, locale)
 
   return (
     <>
@@ -158,8 +163,8 @@ export default async function ApartmentDetailPage({ params }: Props) {
           href="/apartments"
           className="inline-flex items-center gap-2 text-taupe text-xs font-sans tracking-widest uppercase mb-10 hover:text-gold transition-colors duration-300"
         >
-          <ArrowLeft size={13} strokeWidth={1.5} />
-          All Apartments
+          <ArrowLeft size={13} strokeWidth={1.5} className="rtl:-scale-x-100" />
+          {t('allApartments')}
         </Link>
 
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-12 lg:gap-16">
@@ -169,8 +174,8 @@ export default async function ApartmentDetailPage({ params }: Props) {
 
             {/* Header */}
             <div>
-              {apartment.tagline && (
-                <span className="label-text block mb-3">{apartment.tagline}</span>
+              {texts.tagline && (
+                <span className="label-text block mb-3">{texts.tagline}</span>
               )}
               <h1 className="heading-xl text-charcoal mb-4">{apartment.name}</h1>
 
@@ -184,23 +189,23 @@ export default async function ApartmentDetailPage({ params }: Props) {
                 {[
                   {
                     icon: BedDouble,
-                    label: 'Bedrooms',
+                    label: t('bedrooms'),
                     value: apartment.bedrooms,
                   },
                   {
                     icon: Bath,
-                    label: 'Bathrooms',
+                    label: t('bathrooms'),
                     value: apartment.bathrooms,
                   },
                   {
                     icon: Users,
-                    label: 'Max Guests',
-                    value: `Up to ${apartment.maxGuests}`,
+                    label: t('maxGuests'),
+                    value: t('upTo', { count: apartment.maxGuests }),
                   },
                   {
                     icon: Maximize2,
-                    label: 'Size',
-                    value: apartment.size ? `${apartment.size} m²` : 'Spacious',
+                    label: t('size'),
+                    value: apartment.size ? `${apartment.size} m²` : t('spacious'),
                   },
                 ].map(({ icon: Icon, label, value }) => (
                   <div key={label} className="flex flex-col gap-2">
@@ -219,10 +224,10 @@ export default async function ApartmentDetailPage({ params }: Props) {
             {/* Description */}
             <div className="reveal">
               <h2 className="font-serif text-2xl text-charcoal mb-5">
-                About This Apartment
+                {t('about')}
               </h2>
               <div className="space-y-4">
-                {(apartment.longDescription || apartment.description)
+                {(texts.longDescription || texts.description)
                   .split('\n\n')
                   .map((paragraph, i) => (
                     <p
@@ -247,14 +252,13 @@ export default async function ApartmentDetailPage({ params }: Props) {
             )}
 
             {/* Amenities */}
-            {apartment.amenities.length > 0 && (
+            {texts.amenities.length > 0 && (
               <div className="reveal">
                 <h2 className="font-serif text-2xl text-charcoal mb-6">
-                  Amenities &amp; Features
+                  {t('amenities')}
                 </h2>
                 <ul className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-3">
-                  {apartment.amenities.map((amenity) => {
-                    const Icon = amenityIcon(amenity)
+                  {texts.amenities.map(({ label: amenity, icon: Icon }) => {
                     return (
                       <li key={amenity} className="tile flex items-center gap-3 px-4 py-3">
                         <span className="icon-badge" aria-hidden="true">
@@ -287,17 +291,17 @@ export default async function ApartmentDetailPage({ params }: Props) {
               >
                 <div className="flex items-baseline gap-2 mb-1">
                   {seasons.length > 0 && (
-                    <span className="text-sm font-sans font-light text-taupe">from</span>
+                    <span className="text-sm font-sans font-light text-taupe">{t('from')}</span>
                   )}
                   <span className="font-serif text-5xl font-semibold" style={{ color: '#1A1A1A' }}>
                     {priceFormatted}
                   </span>
                   <span className="text-sm font-sans font-light text-taupe">
-                    / night
+                    {t('perNight')}
                   </span>
                 </div>
                 <p className="text-xs font-sans font-light mb-4 text-taupe">
-                  Book direct – no booking fees
+                  {t('bookDirect')}
                 </p>
 
                 {/* Social proof signal -- renders nothing if no data */}
@@ -317,12 +321,12 @@ export default async function ApartmentDetailPage({ params }: Props) {
 
               {/* WhatsApp alternative */}
               <a
-                href={getWhatsAppUrl(`Hello, I am interested in the ${apartment.name} at Cataleya Residence.`)}
+                href={getWhatsAppUrl(t('whatsappMessage', { name: apartment.name }))}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="btn-outline w-full justify-center text-sm"
               >
-                Contact via WhatsApp
+                {t('contactWhatsApp')}
               </a>
 
             </div>
@@ -336,16 +340,16 @@ export default async function ApartmentDetailPage({ params }: Props) {
         <div className="flex items-center justify-between px-5 py-4">
           <div>
             <div className="font-serif text-xl text-charcoal">
-              {seasons.length > 0 && <span className="text-xs font-sans text-taupe mr-1">from</span>}
+              {seasons.length > 0 && <span className="text-xs font-sans text-taupe me-1">{t('from')}</span>}
               {priceFormatted}
             </div>
-            <div className="text-taupe text-xs font-sans font-light">per night</div>
+            <div className="text-taupe text-xs font-sans font-light">{t('perNightShort')}</div>
           </div>
           <a
             href="#booking"
             className="btn-primary text-xs px-6 py-3"
           >
-            Book Now
+            {t('bookNow')}
           </a>
         </div>
       </div>
