@@ -5,13 +5,20 @@ import { prisma } from '@/lib/prisma'
 import { formatPrice } from '@/lib/utils'
 import { ArrowRight, BedDouble, Users, Maximize2 } from 'lucide-react'
 
-const FALLBACK_IMAGE = 'https://images.unsplash.com/photo-1631049307264-da0ec9d70304?w=900&q=85'
+const FALLBACK_IMAGE = '/images/apartments/president-suite/hero.jpg'
 
-// React Server Component -- always fresh, no caching
+// Shorten at a word boundary so cards never end mid-word.
+function excerpt(text: string, max = 120) {
+  if (text.length <= max) return text
+  const cut = text.lastIndexOf(' ', max)
+  return text.slice(0, cut > 40 ? cut : max).replace(/[,.;:–-]+$/, '') + '…'
+}
+
+// React Server Component. The page is cached (ISR) and refreshed when apartments change in the admin.
 export async function FeaturedApartments() {
   const apartments = await prisma.apartment.findMany({
     where: { featured: true, active: true },
-    orderBy: { createdAt: 'asc' },
+    orderBy: { name: 'asc' }, // Cataleya 1, 2, 3
     take: 6, // supports up to 6 featured apartments as we scale
   })
 
@@ -25,8 +32,8 @@ export async function FeaturedApartments() {
           <span className="label-text block mb-4">Our Collection</span>
           <h2 className="heading-xl text-charcoal mb-6">Our Residences</h2>
           <p className="text-taupe max-w-xl mx-auto text-base font-light leading-relaxed">
-            Each apartment is a unique world -- individually designed, meticulously appointed,
-            and offering an experience that no hotel can replicate.
+            Three apartments in one building in Ilidža, each with a fully equipped kitchen,
+            fast Wi-Fi and free private parking.
           </p>
           <span className="gold-divider-short mx-auto mt-8 block" />
         </div>
@@ -85,15 +92,15 @@ function ApartmentCard({ apartment, index }: { apartment: any; index: number }) 
         {apartment.tagline && (
           <span className="label-text text-taupe block mb-2">{apartment.tagline}</span>
         )}
-        <h3 className="heading-md text-charcoal mb-3 group-hover:text-gold transition-colors duration-300">
+        <h3 className="heading-md text-charcoal mb-3 group-hover:text-gold-deep transition-colors duration-300">
           {apartment.name}
         </h3>
         <p className="text-taupe text-sm font-light leading-relaxed mb-5">
-          {apartment.description.slice(0, 120)}...
+          {excerpt(apartment.description)}
         </p>
 
         {/* Meta */}
-        <div className="flex items-center gap-5 text-xs text-taupe-light font-sans">
+        <div className="flex items-center gap-5 text-xs text-taupe font-sans">
           <span className="flex items-center gap-1.5">
             <BedDouble size={13} className="text-gold" />
             {apartment.bedrooms} bed
@@ -105,13 +112,13 @@ function ApartmentCard({ apartment, index }: { apartment: any; index: number }) 
           {apartment.size && (
             <span className="flex items-center gap-1.5">
               <Maximize2 size={13} className="text-gold" />
-              {apartment.size}m2
+              {apartment.size} m²
             </span>
           )}
         </div>
 
         {/* CTA */}
-        <div className="mt-5 flex items-center gap-2 text-gold text-xs font-sans font-500 tracking-widest uppercase group-hover:gap-3 transition-all duration-300">
+        <div className="mt-5 flex items-center gap-2 text-gold-deep text-xs font-sans font-500 tracking-widest uppercase group-hover:gap-3 transition-all duration-300">
           View Details
           <ArrowRight size={12} />
         </div>

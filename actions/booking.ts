@@ -6,20 +6,22 @@ import { revalidatePath } from 'next/cache'
 import { sendBookingNotification, sendBookingRequestReceived } from '@/lib/email'
 import { checkAvailability, parseDateInput, validateStayDates } from '@/lib/availability'
 
+// Guest-facing messages are in English, the language of the website.
 const bookingSchema = z.object({
-  apartmentId: z.string().min(1, 'Apartment is required'),
-  name: z.string().min(2, 'Ime mora sadržavati najmanje 2 znaka.'),
-  email: z.string().min(1, 'E-mail adresa je obavezna.').email('Unesite ispravnu e-mail adresu.'),
-  phone: z.string().min(6, 'Broj telefona je obavezan.'),
-  checkIn: z.string().min(1, 'Datum dolaska je obavezan.'),
-  checkOut: z.string().min(1, 'Datum odlaska je obavezan.'),
-  guests: z.coerce.number().min(1, 'Potreban je najmanje 1 gost.').max(20),
-  message: z.string().optional(),
+  apartmentId: z.string().min(1, 'Please choose an apartment.'),
+  name: z.string().trim().min(2, 'Please enter your full name.'),
+  email: z.string().trim().min(1, 'Please enter your email address.').email('Please enter a valid email address.'),
+  phone: z.string().trim().min(6, 'Please enter your phone number with country code.'),
+  checkIn: z.string().min(1, 'Please choose a check-in date.'),
+  checkOut: z.string().min(1, 'Please choose a check-out date.'),
+  guests: z.coerce.number().min(1, 'At least 1 guest is required.').max(20),
+  message: z.string().trim().max(2000, 'Please keep the message under 2000 characters.').optional(),
 })
 
 export type BookingFormState = {
   success: boolean
   message: string
+  code?: 'UNAVAILABLE'
   errors?: Record<string, string[]>
 }
 
@@ -43,7 +45,7 @@ export async function submitBookingInquiry(
   if (!validated.success) {
     return {
       success: false,
-      message: 'Provjerite unesene podatke.',
+      message: 'Please check the highlighted fields.',
       errors: validated.error.flatten().fieldErrors,
     }
   }
@@ -66,32 +68,35 @@ export async function submitBookingInquiry(
   try {
     const apartment = await prisma.apartment.findUnique({
       where: { id: apartmentId },
-      select: { id: true, name: true, maxGuests: true },
+      select: { id: true, name: true, maxGuests: true, slug: true },
     })
 
     if (!apartment) {
-      return { success: false, message: 'Apartman nije pronađen.' }
+      return { success: false, message: 'This apartment could not be found.' }
     }
 
     if (guests > apartment.maxGuests) {
       return {
         success: false,
-        message: `U ovom apartmanu može boraviti najviše ${apartment.maxGuests} gostiju.`,
-        errors: { guests: [`Najveći dozvoljeni broj gostiju je ${apartment.maxGuests}.`] },
+        message: `This apartment sleeps up to ${apartment.maxGuests} guests.`,
+        errors: { guests: [`The maximum is ${apartment.maxGuests} guests.`] },
       }
     }
 
-    // Only confirmed bookings block new inquiries — pending requests do not hold dates
+    // Only confirmed bookings and blocked dates stop new requests; pending requests do not hold dates
     const avail = await checkAvailability(apartmentId, checkInDate, checkOutDate, {
       includePending: false,
     })
     if (!avail.available) {
+      // The calendar may have been out of date: refresh it for the next visitor.
+      revalidatePath(`/apartments/${apartment.slug}`)
       return {
         success: false,
-        message: 'Odabrani datumi nisu dostupni.',
+        code: 'UNAVAILABLE',
+        message: 'These dates are not available.',
         errors: {
-          checkIn: ['Ovi datumi se preklapaju s postojećom rezervacijom.'],
-          checkOut: ['Odaberite druge datume.'],
+          checkIn: ['These dates overlap with an existing booking.'],
+          checkOut: ['Please choose other dates.'],
         },
       }
     }
@@ -115,6 +120,7 @@ export async function submitBookingInquiry(
     })
 
     revalidatePath('/admin/inquiries')
+    revalidatePath('/admin')
 
     const emailData = {
       apartmentName: apartment.name,
@@ -134,18 +140,18 @@ export async function submitBookingInquiry(
     // The request is saved either way; only warn the guest if we (the hosts) weren't notified.
     // A failed guest confirmation is already logged by sendEmail.
     const emailWarning = !adminEmail.sent
-      ? ' Zahtjev je sačuvan, ali obavijest nije poslana. Za brži odgovor kontaktirajte nas putem WhatsAppa.'
+      ? ' Your request is saved, but our team was not notified automatically. For a faster reply, please message us on WhatsApp.'
       : ''
 
     return {
       success: true,
-      message: `Hvala, ${name}. Vaš zahtjev za rezervaciju je zaprimljen.${emailWarning}`,
+      message: `Thank you, ${name}. We have received your booking request.${emailWarning}`,
     }
   } catch (error) {
     console.error('Booking error:', error)
     return {
       success: false,
-      message: 'Došlo je do greške. Pokušajte ponovo ili nas kontaktirajte putem WhatsAppa.',
+      message: 'Something went wrong. Please try again or contact us on WhatsApp.',
     }
   }
 }

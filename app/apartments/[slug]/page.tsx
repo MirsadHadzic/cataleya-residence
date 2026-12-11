@@ -25,7 +25,19 @@ interface Props {
   params: Promise<{ slug: string }>
 }
 
+// --- Caching ------------------------------------------------------------------
+// The page is cached, but never for more than 60 seconds, so the availability
+// calendar and prices stay current. Admin actions also refresh it immediately.
+export const revalidate = 60
+
 // --- Metadata ---------------------------------------------------------------
+
+// Small social preview of a local image, served through Next.js image optimisation.
+function previewImage(src: string) {
+  return src.startsWith('/')
+    ? `/_next/image?url=${encodeURIComponent(src)}&w=1200&q=75`
+    : src
+}
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { slug } = await params
@@ -38,13 +50,18 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
     return { title: 'Apartment Not Found' }
   }
 
+  const title = `${apartment.name} – Apartment in Ilidža near Sarajevo Airport`
+
   return {
-    title: `${apartment.name} -- Luxury Apartment Sarajevo`,
+    title,
     description: apartment.description,
+    alternates: { canonical: `/apartments/${slug}` },
     openGraph: {
-      title: apartment.name,
+      type: 'website',
+      title,
       description: apartment.description,
-      images: apartment.images[0] ? [{ url: apartment.images[0] }] : [],
+      url: `/apartments/${slug}`,
+      images: apartment.images[0] ? [{ url: previewImage(apartment.images[0]) }] : [],
     },
   }
 }
@@ -73,15 +90,21 @@ export default async function ApartmentDetailPage({ params }: Props) {
     notFound()
   }
 
-  const [priceFormatted, signal, bookedRanges] = await Promise.all([
-    Promise.resolve(
-      new Intl.NumberFormat('en-EU', {
-        style: 'currency',
-        currency: 'EUR',
-        minimumFractionDigits: 0,
-      }).format(apartment.pricePerNight)
-    ),
+  const [signal, seasons, confirmedRanges, blockedRanges] = await Promise.all([
     getBookingSignal(apartment.id),
+    // Seasonal prices, so the guest sees the same nightly price the hosts will confirm.
+    prisma.seasonPrice.findMany({
+      where: { apartmentId: apartment.id, endDate: { gt: new Date() } },
+      select: { label: true, startDate: true, endDate: true, pricePerNight: true },
+      orderBy: { startDate: 'desc' },
+    }).then((rows) =>
+      rows.map((s) => ({
+        label: s.label,
+        start: s.startDate.toISOString().split('T')[0],
+        end: s.endDate.toISOString().split('T')[0],
+        pricePerNight: s.pricePerNight,
+      }))
+    ),
     // Only confirmed bookings block the public calendar (pending inquiries do not hold dates)
     prisma.booking.findMany({
       where: {
@@ -97,7 +120,27 @@ export default async function ApartmentDetailPage({ params }: Props) {
         checkOut: r.checkOut.toISOString().split('T')[0],
       }))
     ),
+    // Dates blocked in the admin are unavailable too, so the calendar matches the form check.
+    prisma.blockedDate.findMany({
+      where: { apartmentId: apartment.id, endDate: { gte: new Date() } },
+      select: { startDate: true, endDate: true },
+    }).then((rows) =>
+      rows.map((r) => ({
+        checkIn:  r.startDate.toISOString().split('T')[0],
+        checkOut: r.endDate.toISOString().split('T')[0],
+      }))
+    ),
   ])
+
+  const bookedRanges = [...confirmedRanges, ...blockedRanges]
+
+  // With seasonal prices the card shows the lowest nightly price ("from").
+  const lowestPrice = Math.min(apartment.pricePerNight, ...seasons.map((s) => s.pricePerNight))
+  const priceFormatted = new Intl.NumberFormat('en-IE', {
+    style: 'currency',
+    currency: 'EUR',
+    minimumFractionDigits: 0,
+  }).format(lowestPrice)
 
   return (
     <>
@@ -154,7 +197,7 @@ export default async function ApartmentDetailPage({ params }: Props) {
                   {
                     icon: Maximize2,
                     label: 'Size',
-                    value: apartment.size ? `${apartment.size} m2` : 'Spacious',
+                    value: apartment.size ? `${apartment.size} m²` : 'Spacious',
                   },
                 ].map(({ icon: Icon, label, value }) => (
                   <div key={label} className="flex flex-col gap-2">
@@ -224,18 +267,25 @@ export default async function ApartmentDetailPage({ params }: Props) {
           <div className="lg:col-span-1">
             <div className="sticky top-28">
 
-              {/* Price card */}
-              <div className="mb-4" style={{ background: '#F8F5EF', border: '1px solid #E8E0D2', padding: '2rem' }}>
+              {/* Price card -- target of the mobile "Book Now" button */}
+              <div
+                id="booking"
+                className="mb-4 scroll-mt-28"
+                style={{ background: '#F8F5EF', border: '1px solid #E8E0D2', padding: '2rem' }}
+              >
                 <div className="flex items-baseline gap-2 mb-1">
+                  {seasons.length > 0 && (
+                    <span className="text-sm font-sans font-light text-taupe">from</span>
+                  )}
                   <span className="font-serif text-5xl font-semibold" style={{ color: '#1A1A1A' }}>
                     {priceFormatted}
                   </span>
-                  <span className="text-sm font-sans font-light" style={{ color: '#8A7F70' }}>
+                  <span className="text-sm font-sans font-light text-taupe">
                     / night
                   </span>
                 </div>
-                <p className="text-xs font-sans font-light mb-4" style={{ color: '#8A7F70' }}>
-                  Best rate -- book direct, no fees
+                <p className="text-xs font-sans font-light mb-4 text-taupe">
+                  Book direct – no booking fees
                 </p>
 
                 {/* Social proof signal -- renders nothing if no data */}
@@ -249,6 +299,7 @@ export default async function ApartmentDetailPage({ params }: Props) {
                   apartmentName={apartment.name}
                   maxGuests={apartment.maxGuests}
                   pricePerNight={apartment.pricePerNight}
+                  seasons={seasons}
                 />
               </div>
 
@@ -272,7 +323,10 @@ export default async function ApartmentDetailPage({ params }: Props) {
       <div className="fixed bottom-0 left-0 right-0 z-40 lg:hidden bg-ivory border-t border-champagne shadow-luxury-lg">
         <div className="flex items-center justify-between px-5 py-4">
           <div>
-            <div className="font-serif text-xl text-charcoal">{priceFormatted}</div>
+            <div className="font-serif text-xl text-charcoal">
+              {seasons.length > 0 && <span className="text-xs font-sans text-taupe mr-1">from</span>}
+              {priceFormatted}
+            </div>
             <div className="text-taupe text-xs font-sans font-light">per night</div>
           </div>
           <a

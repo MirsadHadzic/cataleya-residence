@@ -32,9 +32,9 @@ export function AmenitiesSection() {
               <br />
               <em className="text-gold">nothing missing</em>
             </h2>
-            <p className="text-white/50 font-light leading-relaxed mb-8 max-w-md">
+            <p className="text-white/70 font-light leading-relaxed mb-8 max-w-md">
               All apartments come fully equipped. Free parking, fast Wi-Fi, a proper
-              kitchen, and a grocery store on-site -- so you can settle in from day one.
+              kitchen, and a grocery store on-site – so you can settle in from day one.
             </p>
             <div className="h-px w-12 bg-gold" />
           </div>
@@ -51,7 +51,7 @@ export function AmenitiesSection() {
                   className="text-gold/70 group-hover:text-gold transition-colors duration-300"
                   strokeWidth={1.5}
                 />
-                <span className="text-white/60 text-xs font-sans font-light leading-tight group-hover:text-white/90 transition-colors duration-300">
+                <span className="text-white/75 text-xs font-sans font-light leading-tight group-hover:text-white transition-colors duration-300">
                   {label}
                 </span>
               </div>

@@ -103,6 +103,8 @@ export async function convertInquiryToBooking(inquiryId: string): Promise<{ ok: 
   revalidatePath('/admin/bookings')
   revalidatePath('/admin')
   revalidatePath('/apartments')
+  // The public calendar on the apartment page must show the new booking.
+  revalidatePath('/apartments/[slug]', 'page')
   return {
     ok: true,
     message: emailResult.sent

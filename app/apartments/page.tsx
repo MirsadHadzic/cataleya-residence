@@ -1,16 +1,26 @@
 // app/apartments/page.tsx
+import { Metadata } from 'next'
 import Image from 'next/image'
 import Link from 'next/link'
 import { ArrowRight, BedDouble, Bath, Users, Maximize2 } from 'lucide-react'
 import { prisma } from '@/lib/prisma'
 
-// Always fresh so admin edits appear immediately
-export const revalidate = 0
+export const metadata: Metadata = {
+  title: 'Apartments in Ilidža near Sarajevo Airport',
+  description:
+    'Compare the apartments at Cataleya Residence in Ilidža: bedrooms, size, guests and nightly price. Free private parking and a grocery store in the building.',
+  alternates: { canonical: '/apartments' },
+}
+
+// Cached and refreshed every 5 minutes; admin changes to apartments refresh it immediately.
+export const revalidate = 300
+
+const FALLBACK_IMAGE = '/images/apartments/president-suite/hero.jpg'
 
 export default async function ApartmentsPage() {
   const apartments = await prisma.apartment.findMany({
     where: { active: true },
-    orderBy: [{ featured: 'desc' }, { createdAt: 'asc' }],
+    orderBy: [{ featured: 'desc' }, { name: 'asc' }],
   })
 
   return (
@@ -18,9 +28,9 @@ export default async function ApartmentsPage() {
       {/* Page Hero */}
       <div className="pt-40 pb-20 md:pt-48 md:pb-24 bg-ivory-warm text-center">
         <span className="label-text block mb-4">Our Collection</span>
-        <h1 className="heading-xl text-charcoal mb-4">Luxury Apartments</h1>
+        <h1 className="heading-xl text-charcoal mb-4">Our Apartments</h1>
         <p className="text-taupe font-light max-w-lg mx-auto leading-relaxed">
-          Three distinct residences. One uncompromising standard of excellence.
+          Apartments in Ilidža, 5 minutes from Sarajevo International Airport.
         </p>
       </div>
 
@@ -39,7 +49,7 @@ export default async function ApartmentsPage() {
                   <div className={`relative ${i % 2 !== 0 ? 'lg:order-2' : ''}`}>
                     <div className="relative aspect-[4/3] overflow-hidden group">
                       <Image
-                        src={apt.images[0] ?? 'https://images.unsplash.com/photo-1631049307264-da0ec9d70304?w=900&q=85'}
+                        src={apt.images[0] ?? FALLBACK_IMAGE}
                         alt={apt.name}
                         fill
                         className="object-cover transition-transform duration-700 group-hover:scale-105"
@@ -61,8 +71,8 @@ export default async function ApartmentsPage() {
                     <h2 className="heading-lg text-charcoal mb-4">{apt.name}</h2>
 
                     <div className="flex items-baseline gap-2 mb-6">
-                      <span className="font-serif text-3xl text-gold">
-                        {new Intl.NumberFormat('en-EU', {
+                      <span className="font-serif text-3xl text-gold-deep">
+                        {new Intl.NumberFormat('en-IE', {
                           style: 'currency', currency: 'EUR', minimumFractionDigits: 0,
                         }).format(apt.pricePerNight)}
                       </span>
@@ -77,7 +87,7 @@ export default async function ApartmentsPage() {
                         { icon: BedDouble, value: `${apt.bedrooms} Bed` },
                         { icon: Bath,      value: `${apt.bathrooms} Bath` },
                         { icon: Users,     value: `${apt.maxGuests} Guests` },
-                        { icon: Maximize2, value: apt.size ? `${apt.size}m2` : 'Spacious' },
+                        { icon: Maximize2, value: apt.size ? `${apt.size} m²` : 'Spacious' },
                       ].map(({ icon: Icon, value }) => (
                         <div key={value} className="flex flex-col gap-1">
                           <Icon size={14} className="text-gold" strokeWidth={1.5} />

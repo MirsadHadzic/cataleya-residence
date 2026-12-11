@@ -5,6 +5,7 @@ import { z } from 'zod'
 import { prisma } from '@/lib/prisma'
 import { revalidatePath } from 'next/cache'
 import { verifyAdminSession } from '@/lib/auth'
+import { sendDiagnosticEmail } from '@/lib/email'
 
 const settingsSchema = z.object({
   siteName:       z.string().min(1, 'Naziv stranice je obavezan.'),
@@ -38,4 +39,21 @@ export async function saveSettings(_prev: SettingsState, formData: FormData): Pr
 
   revalidatePath('/admin/settings')
   return { success: true, message: 'Postavke su uspješno sačuvane.' }
+}
+
+/** Admin button: send a test email to the address that receives booking notifications. */
+export async function sendTestNotification(): Promise<{ ok: boolean; message: string }> {
+  await verifyAdminSession()
+  const settings = await prisma.siteSettings.findFirst({ select: { bookingEmail: true } })
+  const to = settings?.bookingEmail || process.env.BOOKING_EMAIL
+  if (!to) {
+    return {
+      ok: false,
+      message: 'Adresa za obavijesti nije podešena: upišite je ispod ili postavite BOOKING_EMAIL na Vercelu.',
+    }
+  }
+  const result = await sendDiagnosticEmail(to)
+  return result.sent
+    ? { ok: true, message: `Testni e-mail je poslan na ${to}. Provjerite inbox i spam.` }
+    : { ok: false, message: `E-mail nije poslan na ${to}. Resend kaže: ${result.error}` }
 }

@@ -27,6 +27,8 @@ module.exports = {
           DEFAULT: '#C9A227',
           light: '#D9B44A',
           dark: '#A8841F',
+          // Text on light backgrounds: 5.1:1 on ivory (WCAG AA). Brand gold stays for lines, icons and dark sections.
+          deep: '#86650D',
           muted: 'rgba(201,162,39,0.20)',
         },
         champagne: {
@@ -44,11 +46,17 @@ module.exports = {
           muted: '#4A4A4A',
         },
         taupe: {
-          DEFAULT: '#8B7355',
+          // Was #8B7355 (4.2:1 on ivory); now 5.3:1 so body text passes WCAG AA.
+          DEFAULT: '#7A644A',
           light: '#A89070',
           pale: '#D4C4A8',
         },
         rosegold: '#B76E79',
+      },
+      // Jost is loaded as a variable font (300..600). 350 reads better than 300 at small sizes;
+      // Cormorant Garamond has no 350, so serif text stays at 300.
+      fontWeight: {
+        light: '350',
       },
       fontFamily: {
         serif: ['Cormorant Garamond', 'Georgia', 'serif'],

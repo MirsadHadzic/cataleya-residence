@@ -82,7 +82,7 @@ export function Header() {
                     'text-xs font-sans font-500 tracking-[0.18em] uppercase transition-colors duration-300',
                     isTransparent
                       ? 'text-white/80 hover:text-white'
-                      : 'text-charcoal-muted hover:text-gold'
+                      : 'text-charcoal-muted hover:text-gold-deep'
                   )}
                 >
                   {link.label}
@@ -107,7 +107,7 @@ export function Header() {
                   'hidden md:inline-flex items-center px-6 py-2.5 text-xs font-sans font-500 tracking-widest uppercase border transition-all duration-300',
                   isTransparent
                     ? 'border-white/60 text-white hover:bg-white hover:text-charcoal'
-                    : 'border-gold text-gold hover:bg-gold hover:text-white'
+                    : 'border-gold text-gold-deep hover:bg-gold hover:text-charcoal'
                 )}
               >
                 Book Now
@@ -171,8 +171,8 @@ export function Header() {
         </div>
 
         <div className="pb-12 text-center">
-          <p className="text-white/30 text-xs tracking-[0.2em] uppercase font-sans">
-            Sarajevo - Bosnia &amp; Herzegovina
+          <p className="text-white/60 text-xs tracking-[0.2em] uppercase font-sans">
+            Ilidža, Sarajevo – Bosnia &amp; Herzegovina
           </p>
         </div>
       </div>

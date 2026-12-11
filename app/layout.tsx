@@ -1,16 +1,16 @@
-
 import type { Metadata } from 'next'
 import Script from 'next/script'
 import { SpeedInsights } from '@vercel/speed-insights/next'
+import { DEFAULT_DESCRIPTION, DEFAULT_TITLE, OG_IMAGE, SITE_NAME, SITE_URL } from '@/lib/site'
 import './globals.css'
 
 export const metadata: Metadata = {
+  metadataBase: new URL(SITE_URL),
   title: {
-    default: 'Cataleya Residence -- Luxury Apartments in Sarajevo',
-    template: '%s | Cataleya Residence Sarajevo',
+    default: DEFAULT_TITLE,
+    template: `%s | ${SITE_NAME}`,
   },
-  description:
-    'Discover Sarajevo through the lens of luxury living. Cataleya Residence offers three impeccably designed apartments in the heart of the city.',
+  description: DEFAULT_DESCRIPTION,
   verification: {
     google: 'lMT31cZK1F0MDUxNRymcDWXwSCQ8ssv7IsvIi1fImyw',
   },
@@ -19,20 +19,19 @@ export const metadata: Metadata = {
     shortcut: '/favicon.png',
     apple: '/favicon.png',
   },
-  keywords: [
-    'luxury apartments sarajevo',
-    'boutique residence sarajevo',
-    'cataleya residence',
-    'luxury accommodation sarajevo',
-    'sarajevo luxury stay',
-  ],
   openGraph: {
     type: 'website',
     locale: 'en_US',
-    siteName: 'Cataleya Residence',
-    title: 'Cataleya Residence -- Luxury Apartments in Sarajevo',
-    description:
-      'Three impeccably designed luxury apartments in the heart of Sarajevo.',
+    siteName: SITE_NAME,
+    title: DEFAULT_TITLE,
+    description: DEFAULT_DESCRIPTION,
+    images: [OG_IMAGE],
+  },
+  twitter: {
+    card: 'summary_large_image',
+    title: DEFAULT_TITLE,
+    description: DEFAULT_DESCRIPTION,
+    images: [OG_IMAGE.url],
   },
 }
 
@@ -51,7 +50,7 @@ export default function RootLayout({
           crossOrigin="anonymous"
         />
         <link
-          href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,300;0,400;0,500;1,300;1,400&family=Jost:wght@300;400;500;600&display=swap"
+          href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,300;0,400;0,500;1,300;1,400&family=Jost:wght@300..600&display=swap"
           rel="stylesheet"
         />
       </head>

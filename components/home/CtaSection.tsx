@@ -10,11 +10,11 @@ export function CtaSection() {
 
   return (
     <section id="contact" className="relative overflow-hidden">
-      {/* Background */}
+      {/* Background: our own living room (no stock photography) */}
       <div className="absolute inset-0">
         <Image
-          src="https://images.unsplash.com/photo-1631049307264-da0ec9d70304?w=1600&q=80"
-          alt="Book your stay at Cataleya Residence"
+          src="/images/apartments/president-suite/hero111.jpg"
+          alt=""
           fill
           className="object-cover"
           sizes="100vw"
@@ -29,9 +29,9 @@ export function CtaSection() {
           <br />
           <em className="text-gold">Experience</em>
         </h2>
-        <p className="text-white/60 font-light leading-relaxed mb-12 max-w-md mx-auto">
-          Book directly with us for the best available rates, complimentary early check-in 
-          when available, and our personal concierge service from arrival to departure.
+        <p className="text-white/75 font-light leading-relaxed mb-12 max-w-md mx-auto">
+          Book directly with us: no booking fees, a quick personal reply and direct
+          contact with your hosts from arrival to departure.
         </p>
 
         <div className="flex flex-col sm:flex-row gap-4 justify-center">
@@ -48,8 +48,8 @@ export function CtaSection() {
           </a>
         </div>
 
-        <p className="mt-8 text-white/30 text-xs font-sans tracking-wide">
-          Best rate guaranteed · No booking fees · Direct contact
+        <p className="mt-8 text-white/60 text-xs font-sans tracking-wide">
+          No booking fees · Personal reply · Direct contact
         </p>
       </div>
     </section>

@@ -25,7 +25,11 @@ export function ApartmentGallery({ images, name }: Props) {
     setOpen(true)
   }, [])
 
-  const slides = images.map((src) => ({ src }))
+  // Full-screen photos go through Next.js image optimisation (about 1920 px wide)
+  // instead of the 2-4 MB camera originals.
+  const slides = images.map((src) => ({
+    src: src.startsWith('/') ? `/_next/image?url=${encodeURIComponent(src)}&w=1920&q=80` : src,
+  }))
 
   if (!images || images.length === 0) {
     return (
@@ -63,7 +67,7 @@ export function ApartmentGallery({ images, name }: Props) {
             >
               <Image
                 src={main}
-                alt={`${name} -- main view`}
+                alt={`${name} – main view`}
                 fill
                 priority
                 className="object-cover transition-transform duration-500 group-hover:scale-105"
@@ -83,7 +87,7 @@ export function ApartmentGallery({ images, name }: Props) {
                 >
                   <Image
                     src={img}
-                    alt={`${name} -- view ${i + 2}`}
+                    alt={`${name} – view ${i + 2}`}
                     fill
                     className="object-cover transition-transform duration-500 group-hover:scale-105"
                     sizes="20vw"

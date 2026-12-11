@@ -3,6 +3,7 @@ export const dynamic = 'force-dynamic'
 
 import { prisma } from '@/lib/prisma'
 import { BookingStatusButtons } from '@/components/admin/BookingStatusButtons'
+import { EmailHealth } from '@/components/admin/EmailHealth'
 import { CalendarCheck, Users } from 'lucide-react'
 
 function fmtDate(date: Date): string {
@@ -114,6 +115,9 @@ export default async function AdminBookingsPage() {
           Upravljajte rezervacijama i njihovim statusima.
         </p>
       </div>
+
+      {/* Shown only when booking notifications are not set up correctly */}
+      <EmailHealth />
 
       {/* Analytics cards */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">

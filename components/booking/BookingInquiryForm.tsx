@@ -1,22 +1,27 @@
 'use client'
 
+import Link from 'next/link'
 import { useActionState, useState, useCallback } from 'react'
 import { submitBookingInquiry, BookingFormState } from '@/actions/booking'
 import { CheckCircle, AlertCircle, Loader2, MessageCircle, Phone } from 'lucide-react'
 import { getWhatsAppUrl } from '@/lib/utils'
-
-// --- Constants ---------------------------------------------------------------
-
-const VIBER = 'viber://chat?number=%2B387603088762'
-const PHONE = 'tel:+387603088762'
+import { CONTACT } from '@/lib/site'
 
 // --- Props -------------------------------------------------------------------
+
+export interface SeasonPriceOption {
+  label: string
+  start: string // YYYY-MM-DD, inclusive
+  end: string   // YYYY-MM-DD, exclusive
+  pricePerNight: number
+}
 
 interface Props {
   apartmentId: string
   apartmentName: string
   maxGuests: number
   pricePerNight: number
+  seasons?: SeasonPriceOption[]
 }
 
 // --- Helpers -----------------------------------------------------------------
@@ -59,11 +64,18 @@ function getNights(checkIn: string, checkOut: string): number {
 }
 
 function formatPrice(amount: number): string {
-  return new Intl.NumberFormat('en-EU', {
+  return new Intl.NumberFormat('en-IE', {
     style: 'currency',
     currency: 'EUR',
     minimumFractionDigits: 0,
   }).format(amount)
+}
+
+// Same rule the hosts use when they confirm a request: the season that covers
+// the check-in date sets the nightly price; otherwise the base price applies.
+function nightlyPriceFor(checkIn: string, base: number, seasons: SeasonPriceOption[]) {
+  const season = seasons.find((s) => s.start <= checkIn && checkIn < s.end)
+  return season ? { price: season.pricePerNight, label: season.label } : { price: base, label: null }
 }
 
 // Viber SVG icon (not in lucide)
@@ -78,6 +90,7 @@ function ViberIcon() {
       strokeWidth="1.5"
       strokeLinecap="round"
       strokeLinejoin="round"
+      aria-hidden="true"
     >
       <path d="M12 2C6.48 2 2 6.02 2 11c0 2.7 1.14 5.14 2.99 6.89L4 22l4.23-1.11A10.03 10.03 0 0 0 12 22c5.52 0 10-4.02 10-9s-4.48-9-10-9z" />
       <path d="M8 10.5c.5 2 2 3.5 4 4" />
@@ -93,6 +106,8 @@ const initialState: BookingFormState = {
   message: '',
 }
 
+const labelClass = 'block text-xs font-sans tracking-widest uppercase text-taupe mb-1.5'
+
 // --- Component ---------------------------------------------------------------
 
 export function BookingInquiryForm({
@@ -100,6 +115,7 @@ export function BookingInquiryForm({
   apartmentName,
   maxGuests,
   pricePerNight,
+  seasons = [],
 }: Props) {
   const [state, formAction, isPending] = useActionState(submitBookingInquiry, initialState)
   const { today, tomorrow } = getTodayTomorrow()
@@ -117,7 +133,8 @@ export function BookingInquiryForm({
   })
 
   const nights = getNights(checkIn, checkOut)
-  const totalPrice = nights * pricePerNight
+  const nightly = nightlyPriceFor(checkIn, pricePerNight, seasons)
+  const totalPrice = nights * nightly.price
   const showSummary = nights > 0 && checkIn && checkOut && checkIn < checkOut
 
   // Build WhatsApp prefilled message for success state
@@ -131,24 +148,22 @@ export function BookingInquiryForm({
     return getWhatsAppUrl(msg)
   }, [submitted, apartmentName])
 
-  const isUnavailableError =
-    !state.success &&
-    state.message === 'Odabrani datumi nisu dostupni.'
+  const isUnavailableError = !state.success && state.code === 'UNAVAILABLE'
 
   const err = state.errors || {}
 
   // --- Success state ---------------------------------------------------------
   if (state.success) {
     return (
-      <div className="space-y-6">
+      <div className="space-y-6" role="status">
         <div className="flex flex-col items-center text-center py-4 gap-3">
-          <CheckCircle size={36} className="text-gold" strokeWidth={1.5} />
-          <h3 className="font-serif text-xl text-charcoal">Zahtjev je uspješno poslan</h3>
+          <CheckCircle size={36} className="text-gold-deep" strokeWidth={1.5} />
+          <h3 className="font-serif text-xl text-charcoal">Your request has been sent</h3>
           <p className="text-taupe text-sm font-sans font-light leading-relaxed">
             {state.message}
           </p>
-          <p className="text-taupe/70 text-xs font-sans font-light">
-            Obično odgovaramo u roku od 10–15 minuta.
+          <p className="text-taupe text-xs font-sans font-light">
+            We will reply personally within 24 hours – usually much sooner.
           </p>
         </div>
 
@@ -158,7 +173,7 @@ export function BookingInquiryForm({
             href={successWhatsApp()}
             target="_blank"
             rel="noopener noreferrer"
-            className="flex items-center justify-center gap-2 w-full py-3 bg-[#25D366] text-white text-xs font-sans tracking-widest uppercase transition-opacity hover:opacity-90"
+            className="flex items-center justify-center gap-2 w-full py-3 bg-[#25D366] text-charcoal text-xs font-sans tracking-widest uppercase transition-opacity hover:opacity-90"
           >
             <MessageCircle size={14} strokeWidth={2} />
             Confirm via WhatsApp
@@ -183,11 +198,11 @@ export function BookingInquiryForm({
 
         {/* Unavailability error with contact buttons */}
         {isUnavailableError && (
-          <div className="space-y-3">
+          <div className="space-y-3" role="alert">
             <div className="flex items-start gap-2 p-3 border border-champagne-dark bg-champagne/30">
-              <AlertCircle size={14} className="text-gold mt-0.5 flex-shrink-0" />
+              <AlertCircle size={14} className="text-gold-deep mt-0.5 flex-shrink-0" />
               <p className="text-charcoal text-xs font-sans font-light leading-relaxed">
-                These dates are unavailable. Please select different dates or contact us for assistance.
+                These dates are not available. Please choose other dates or contact us for help.
               </p>
             </div>
             <div className="grid grid-cols-2 gap-2">
@@ -195,14 +210,14 @@ export function BookingInquiryForm({
                 href={getWhatsAppUrl()}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="flex items-center justify-center gap-1.5 py-2.5 border border-champagne-dark text-taupe hover:border-gold hover:text-gold transition-all duration-300 text-xs font-sans"
+                className="flex items-center justify-center gap-1.5 py-2.5 border border-champagne-dark text-taupe hover:border-gold hover:text-gold-deep transition-all duration-300 text-xs font-sans"
               >
                 <MessageCircle size={13} strokeWidth={1.5} />
                 WhatsApp
               </a>
               <a
-                href={VIBER}
-                className="flex items-center justify-center gap-1.5 py-2.5 border border-champagne-dark text-taupe hover:border-gold hover:text-gold transition-all duration-300 text-xs font-sans"
+                href={CONTACT.viberHref}
+                className="flex items-center justify-center gap-1.5 py-2.5 border border-champagne-dark text-taupe hover:border-gold hover:text-gold-deep transition-all duration-300 text-xs font-sans"
               >
                 <ViberIcon />
                 Viber
@@ -213,19 +228,20 @@ export function BookingInquiryForm({
 
         {/* Generic global error (not unavailability) */}
         {state.message && !state.success && !isUnavailableError && !Object.keys(err).length && (
-          <div className="flex items-start gap-2 p-3 bg-red-50 border border-red-100">
-            <AlertCircle size={14} className="text-red-500 mt-0.5 flex-shrink-0" />
-            <p className="text-red-600 text-xs font-sans font-light">{state.message}</p>
+          <div className="flex items-start gap-2 p-3 bg-red-50 border border-red-100" role="alert">
+            <AlertCircle size={14} className="text-red-600 mt-0.5 flex-shrink-0" />
+            <p className="text-red-700 text-xs font-sans font-light">{state.message}</p>
           </div>
         )}
 
         {/* Check In / Check Out */}
         <div className="grid grid-cols-2 gap-3">
           <div>
-            <label className="block text-xs font-sans tracking-widest uppercase text-taupe mb-1.5">
+            <label htmlFor="booking-check-in" className={labelClass}>
               Check In
             </label>
             <input
+              id="booking-check-in"
               name="checkIn"
               type="date"
               required
@@ -235,14 +251,15 @@ export function BookingInquiryForm({
               className="input-luxury-box w-full text-xs"
             />
             {err.checkIn && (
-              <p className="text-red-500 text-xs mt-1">{err.checkIn[0]}</p>
+              <p className="text-red-700 text-xs mt-1">{err.checkIn[0]}</p>
             )}
           </div>
           <div>
-            <label className="block text-xs font-sans tracking-widest uppercase text-taupe mb-1.5">
+            <label htmlFor="booking-check-out" className={labelClass}>
               Check Out
             </label>
             <input
+              id="booking-check-out"
               name="checkOut"
               type="date"
               required
@@ -252,7 +269,7 @@ export function BookingInquiryForm({
               className="input-luxury-box w-full text-xs"
             />
             {err.checkOut && (
-              <p className="text-red-500 text-xs mt-1">{err.checkOut[0]}</p>
+              <p className="text-red-700 text-xs mt-1">{err.checkOut[0]}</p>
             )}
           </div>
         </div>
@@ -264,30 +281,35 @@ export function BookingInquiryForm({
               Your Stay
             </p>
             <p className="font-serif text-charcoal text-sm">
-              {formatShort(checkIn)} &mdash; {formatShort(checkOut)}
+              {formatShort(checkIn)} &ndash; {formatShort(checkOut)}
             </p>
             <div className="flex items-center justify-between">
               <span className="text-taupe text-xs font-sans font-light">
-                {nights} {nights === 1 ? 'night' : 'nights'}
+                {nights} {nights === 1 ? 'night' : 'nights'} × {formatPrice(nightly.price)}
+                {nightly.label ? ` (${nightly.label})` : ''}
               </span>
               <span className="font-serif text-charcoal text-sm">
                 {formatPrice(totalPrice)}
               </span>
             </div>
+            <p className="text-taupe text-[11px] font-sans font-light pt-1">
+              We confirm the final price for your dates in our reply.
+            </p>
           </div>
         )}
 
         {/* Guests */}
         <div>
           <div className="flex items-center justify-between mb-1.5">
-            <label className="block text-xs font-sans tracking-widest uppercase text-taupe">
+            <label htmlFor="booking-guests" className="block text-xs font-sans tracking-widest uppercase text-taupe">
               Guests
             </label>
-            <span className="text-xs font-sans font-light" style={{ color: '#8A7F70' }}>
+            <span className="text-xs font-sans font-light text-taupe">
               Up to {maxGuests} guests
             </span>
           </div>
           <select
+            id="booking-guests"
             name="guests"
             className="input-luxury-box w-full"
             value={guests}
@@ -299,15 +321,16 @@ export function BookingInquiryForm({
               </option>
             ))}
           </select>
+          {err.guests && (
+            <p className="text-red-700 text-xs mt-1">{err.guests[0]}</p>
+          )}
           {/* Master bedroom unlock: shown when apt has >6 capacity and guest selects >6 */}
           {maxGuests > 6 && guests > 6 && (
             <div className="mt-2 flex items-center gap-2 px-3 py-2" style={{ background: '#F8F5EF', border: '1px solid #E8E0D2' }}>
-              <span className="text-xs" style={{ color: '#C8A45C' }}>&#9733;</span>
-              <p className="text-xs font-sans font-light" style={{ color: '#1A1A1A' }}>
+              <span className="text-xs text-gold-deep" aria-hidden="true">&#9733;</span>
+              <p className="text-xs font-sans font-light text-charcoal">
                 Master bedroom included
-                <span className="ml-1 font-light" style={{ color: '#8A7F70' }}>
-                  -- additional bedroom unlocked
-                </span>
+                <span className="ml-1 font-light text-taupe">– additional bedroom unlocked</span>
               </p>
             </div>
           )}
@@ -317,66 +340,72 @@ export function BookingInquiryForm({
 
         {/* Full Name */}
         <div>
-          <label className="block text-xs font-sans tracking-widest uppercase text-taupe mb-1.5">
+          <label htmlFor="booking-name" className={labelClass}>
             Full Name
           </label>
           <input
+            id="booking-name"
             name="name"
             type="text"
             required
+            autoComplete="name"
             placeholder="Your full name"
             className="input-luxury-box w-full"
           />
           {err.name && (
-            <p className="text-red-500 text-xs mt-1">{err.name[0]}</p>
+            <p className="text-red-700 text-xs mt-1">{err.name[0]}</p>
           )}
         </div>
 
         {/* Email */}
         <div>
-          <label className="block text-xs font-sans tracking-widest uppercase text-taupe mb-1.5">
+          <label htmlFor="booking-email" className={labelClass}>
             Email
           </label>
           <input
+            id="booking-email"
             name="email"
             type="email"
             required
+            autoComplete="email"
             placeholder="your@email.com"
             className="input-luxury-box w-full"
           />
           {err.email && (
-            <p className="text-red-500 text-xs mt-1">{err.email[0]}</p>
+            <p className="text-red-700 text-xs mt-1">{err.email[0]}</p>
           )}
         </div>
 
         {/* Phone */}
         <div>
-          <label className="block text-xs font-sans tracking-widest uppercase text-taupe mb-1.5">
-            Phone
+          <label htmlFor="booking-phone" className={labelClass}>
+            Phone <span className="normal-case tracking-normal text-taupe">(with country code)</span>
           </label>
           <input
+            id="booking-phone"
             name="phone"
             type="tel"
             required
-            defaultValue="+387 "
-            placeholder="+387 60 30 88 762"
+            autoComplete="tel"
+            placeholder="e.g. +49 151 2345 6789"
             className="input-luxury-box w-full"
           />
           {err.phone && (
-            <p className="text-red-500 text-xs mt-1">{err.phone[0]}</p>
+            <p className="text-red-700 text-xs mt-1">{err.phone[0]}</p>
           )}
         </div>
 
         {/* Message */}
         <div>
-          <label className="block text-xs font-sans tracking-widest uppercase text-taupe mb-1.5">
+          <label htmlFor="booking-message" className={labelClass}>
             Message{' '}
-            <span className="normal-case tracking-normal text-taupe/60">(optional)</span>
+            <span className="normal-case tracking-normal text-taupe">(optional)</span>
           </label>
           <textarea
+            id="booking-message"
             name="message"
             rows={3}
-            placeholder="Special requests or questions..."
+            placeholder="Arrival time, special requests or questions..."
             className="input-luxury-box w-full resize-none"
           />
         </div>
@@ -385,14 +414,8 @@ export function BookingInquiryForm({
         <button
           type="submit"
           disabled={isPending}
-          className="w-full flex items-center justify-center gap-2 text-white text-xs font-sans tracking-widest uppercase disabled:opacity-60 disabled:cursor-not-allowed transition-all duration-300"
-          style={{
-            background: '#C8A45C',
-            padding: '14px 24px',
-            boxShadow: '0 2px 8px rgba(200, 164, 92, 0.35)',
-          }}
-          onMouseEnter={(e) => { if (!isPending) (e.currentTarget as HTMLButtonElement).style.background = '#B8934E' }}
-          onMouseLeave={(e) => { if (!isPending) (e.currentTarget as HTMLButtonElement).style.background = '#C8A45C' }}
+          className="w-full flex items-center justify-center gap-2 bg-gold text-charcoal hover:bg-gold-light text-xs font-sans font-medium tracking-widest uppercase disabled:opacity-60 disabled:cursor-not-allowed transition-all duration-300"
+          style={{ padding: '14px 24px', boxShadow: '0 2px 8px rgba(200, 164, 92, 0.35)' }}
         >
           {isPending ? (
             <>
@@ -404,9 +427,15 @@ export function BookingInquiryForm({
           )}
         </button>
 
-        {/* Trust element */}
-        <p className="text-center text-xs font-sans font-light" style={{ color: '#8A7F70' }}>
+        {/* Trust and privacy */}
+        <p className="text-center text-xs font-sans font-light text-taupe">
           No payment required now
+        </p>
+        <p className="text-center text-[11px] font-sans font-light text-taupe leading-relaxed">
+          We use your details only to answer this request.{' '}
+          <Link href="/privacy" className="underline underline-offset-2 hover:text-gold-deep">
+            Privacy policy
+          </Link>
         </p>
       </form>
 
@@ -420,23 +449,23 @@ export function BookingInquiryForm({
             href={getWhatsAppUrl()}
             target="_blank"
             rel="noopener noreferrer"
-            className="flex flex-col items-center gap-1.5 py-3 border border-champagne-dark hover:border-gold hover:text-gold transition-all duration-300 text-taupe"
+            className="flex flex-col items-center gap-1.5 py-3 border border-champagne-dark hover:border-gold hover:text-gold-deep transition-all duration-300 text-taupe"
             title="WhatsApp"
           >
             <MessageCircle size={16} strokeWidth={1.5} />
             <span className="text-xs font-sans font-light">WhatsApp</span>
           </a>
           <a
-            href={VIBER}
-            className="flex flex-col items-center gap-1.5 py-3 border border-champagne-dark hover:border-gold hover:text-gold transition-all duration-300 text-taupe"
+            href={CONTACT.viberHref}
+            className="flex flex-col items-center gap-1.5 py-3 border border-champagne-dark hover:border-gold hover:text-gold-deep transition-all duration-300 text-taupe"
             title="Viber"
           >
             <ViberIcon />
             <span className="text-xs font-sans font-light">Viber</span>
           </a>
           <a
-            href={PHONE}
-            className="flex flex-col items-center gap-1.5 py-3 border border-champagne-dark hover:border-gold hover:text-gold transition-all duration-300 text-taupe"
+            href={CONTACT.phoneHref}
+            className="flex flex-col items-center gap-1.5 py-3 border border-champagne-dark hover:border-gold hover:text-gold-deep transition-all duration-300 text-taupe"
             title="Call us"
           >
             <Phone size={16} strokeWidth={1.5} />

@@ -6,7 +6,7 @@ import { Car, Plane, Tag, ShoppingBag } from 'lucide-react'
 const TRUST_ITEMS = [
   { icon: Car,         label: 'Free parking' },
   { icon: Plane,       label: '5 min from airport' },
-  { icon: Tag,         label: 'Direct booking - best price' },
+  { icon: Tag,         label: 'Book direct – no booking fees' },
   { icon: ShoppingBag, label: 'Grocery store in the building' },
 ]
 
@@ -18,7 +18,7 @@ export function HeroSection() {
       <div className="absolute inset-0">
         <Image
           src="/images/apartments/president-suite/hero.jpg"
-          alt="Cataleya Residence -- luxury apartments in Sarajevo"
+          alt="Living room of an apartment at Cataleya Residence in Ilidža, Sarajevo"
           fill
           priority
           quality={90}
@@ -50,7 +50,7 @@ export function HeroSection() {
 
           {/* Subheadline */}
           <p className="text-white/75 text-base md:text-lg font-light leading-relaxed mb-9 max-w-lg">
-            Spacious, fully equipped apartments in Ilidza -- perfect for business and leisure stays.
+            Spacious, fully equipped apartments in Ilidža – perfect for business and leisure stays.
           </p>
 
           {/* CTAs */}

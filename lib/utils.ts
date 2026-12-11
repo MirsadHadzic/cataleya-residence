@@ -12,7 +12,7 @@ export function getWhatsAppUrl(message?: string): string {
   return `${base}?text=${encodeURIComponent(message)}`
 }
 
-// Alias used by MobileBookingBar
+// Prefilled WhatsApp message for a specific apartment
 export function getWhatsAppBookingUrl(apartmentName: string): string {
   return getWhatsAppUrl(
     `Hello, I am interested in booking the ${apartmentName} at Cataleya Residence. Could you confirm availability?`
