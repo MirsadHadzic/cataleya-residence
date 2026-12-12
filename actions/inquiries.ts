@@ -22,6 +22,19 @@ export async function updateInquiryStatus(
   revalidatePath('/admin/inquiries')
 }
 
+// Removes a request for good. A booking already made from it stays in Rezervacije.
+export async function deleteInquiry(id: string): Promise<{ ok: boolean; message: string }> {
+  await verifyAdminSession()
+  try {
+    await prisma.bookingInquiry.delete({ where: { id } })
+  } catch {
+    return { ok: false, message: 'Zahtjev nije pronađen ili je već obrisan.' }
+  }
+  revalidatePath('/admin/inquiries')
+  revalidatePath('/admin')
+  return { ok: true, message: 'Zahtjev je obrisan.' }
+}
+
 export async function convertInquiryToBooking(inquiryId: string): Promise<{ ok: boolean; message: string }> {
   await verifyAdminSession()
 

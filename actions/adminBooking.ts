@@ -358,6 +358,20 @@ export async function confirmBooking(id: string): Promise<{ message: string }> {
   }
 }
 
+// Removes a booking for good (test entries, duplicates). Its dates become free at once.
+export async function deleteBooking(id: string): Promise<{ ok: boolean; message: string }> {
+  await verifyAdminSession()
+  try {
+    await prisma.booking.delete({ where: { id } })
+  } catch {
+    return { ok: false, message: 'Rezervacija nije pronađena ili je već obrisana.' }
+  }
+  revalidatePath('/admin/bookings')
+  revalidatePath('/admin')
+  refreshPublicApartmentPages()
+  return { ok: true, message: 'Rezervacija je obrisana.' }
+}
+
 export async function cancelBooking(id: string): Promise<void> {
   await verifyAdminSession()
   await prisma.booking.update({

@@ -4,6 +4,7 @@
 import { useTransition, useState } from 'react'
 import { updateInquiryStatus, convertInquiryToBooking } from '@/actions/inquiries'
 import { ArrowRight, Loader2 } from 'lucide-react'
+import { DeleteEntryButton } from '@/components/admin/DeleteEntryButton'
 
 interface Props {
   inquiryId: string
@@ -73,6 +74,13 @@ export function InquiryActionButtons({ inquiryId, currentStatus, apartmentName, 
           Potvrdi rezervaciju
         </button>
       )}
+
+      <DeleteEntryButton
+        kind="inquiry"
+        id={inquiryId}
+        guestName={guestName}
+        note={currentStatus === 'CONFIRMED' ? 'Rezervacija napravljena iz ovog zahtjeva ostaje u Rezervacijama.' : undefined}
+      />
     </div>
   )
 }

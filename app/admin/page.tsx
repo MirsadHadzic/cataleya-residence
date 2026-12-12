@@ -323,6 +323,7 @@ export default async function AdminBookingsPage() {
                         <BookingStatusButtons
                           bookingId={booking.id}
                           status={booking.status}
+                          guestName={booking.guestName}
                         />
                       </td>
                     </tr>
@@ -432,6 +433,7 @@ export default async function AdminBookingsPage() {
                   <BookingStatusButtons
                     bookingId={booking.id}
                     status={booking.status}
+                    guestName={booking.guestName}
                   />
                 </div>
               )

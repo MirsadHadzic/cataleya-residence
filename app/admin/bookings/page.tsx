@@ -195,7 +195,7 @@ export default async function AdminBookingsPage({
                         <span className={`inline-flex px-2.5 py-1 text-xs font-sans font-500 ${style.bg} ${style.text}`}>{style.label}</span>
                       </td>
                       <td className="px-4 py-4">
-                        <BookingStatusButtons bookingId={booking.id} status={booking.status} />
+                        <BookingStatusButtons bookingId={booking.id} status={booking.status} guestName={booking.guestName} />
                       </td>
                     </tr>
                   )
@@ -258,7 +258,7 @@ export default async function AdminBookingsPage({
                       <span className="text-xs text-gray-400 font-sans ml-1">({nights} × {fmtEur(ppn)})</span>
                     </div>
                   </div>
-                  <BookingStatusButtons bookingId={booking.id} status={booking.status} />
+                  <BookingStatusButtons bookingId={booking.id} status={booking.status} guestName={booking.guestName} />
                 </div>
               )
             })}
