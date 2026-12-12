@@ -33,7 +33,7 @@ Open http://localhost:3000 — admin panel at `/admin/login`.
    - `BOOKING_EMAIL`
    - `ADMIN_PASSWORD`
    - `SESSION_SECRET` (optional — if unset, admin sessions are signed with `ADMIN_PASSWORD`)
-   - `NEXT_PUBLIC_UMAMI_WEBSITE_ID` (optional — turns on visit statistics, see "Visit statistics")
+   - `NEXT_PUBLIC_UMAMI_WEBSITE_ID` (optional — another Umami website instead of the one in `lib/analytics.ts`)
 4. Build command: `prisma generate && next build` (or use the default `npm run build` with postinstall).
 5. Initialize an empty production database once:
    ```bash
@@ -82,9 +82,9 @@ Places, travel times and map routes are in `lib/locationGuide.ts` (routes and co
 
 ## Visit statistics
 
-The public site can send anonymous visit statistics to [Umami Cloud](https://cloud.umami.is)
-(no cookies, so no consent banner). Nothing loads until `NEXT_PUBLIC_UMAMI_WEBSITE_ID` is set
-on Vercel; after setting it, redeploy, because `NEXT_PUBLIC_` values are read at build time.
+The public site sends anonymous visit statistics to [Umami Cloud](https://cloud.umami.is/analytics/eu/websites)
+(no cookies, so no consent banner). The website ID is in `lib/analytics.ts`;
+`NEXT_PUBLIC_UMAMI_WEBSITE_ID` can override it (read at build time, so redeploy after changing it).
 Umami counts visits only on the domain in `NEXT_PUBLIC_SITE_URL` (with and without `www`),
 so Vercel previews and local builds are not counted.
 

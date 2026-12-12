@@ -1,7 +1,7 @@
 // lib/analytics.ts
 // Visit statistics with Umami Cloud (https://umami.is): no cookies, so no consent
-// banner is needed. The tracker loads only when NEXT_PUBLIC_UMAMI_WEBSITE_ID is set,
-// and Umami counts only visits on the live domain (never Vercel previews or localhost).
+// banner is needed. Umami counts only visits on the live domain (data-domains), never
+// Vercel previews or localhost.
 //
 // What the owners see in Umami: visits, where visitors come from (Google, Instagram,
 // Booking...), and the events below: booking requests and taps on call, WhatsApp,
@@ -9,8 +9,12 @@
 
 import { LINKS, SITE_URL } from '@/lib/site'
 
-export const UMAMI_WEBSITE_ID = (process.env.NEXT_PUBLIC_UMAMI_WEBSITE_ID || '').trim()
+// Umami Cloud website "Cataleya Residence" (EU). The ID is public: it is in every page.
+// NEXT_PUBLIC_UMAMI_WEBSITE_ID can point to another Umami website instead.
+const CATALEYA_UMAMI_WEBSITE_ID = '2260d8fa-5da6-40b3-9361-1aa8d8082343'
+export const UMAMI_WEBSITE_ID = (process.env.NEXT_PUBLIC_UMAMI_WEBSITE_ID || CATALEYA_UMAMI_WEBSITE_ID).trim()
 export const UMAMI_SCRIPT_URL = 'https://cloud.umami.is/script.js'
+export const UMAMI_DASHBOARD_URL = 'https://cloud.umami.is/analytics/eu/websites'
 
 // Event names as they appear in the Umami dashboard (in Bosnian, for the owners).
 // Umami allows up to 50 characters per name.

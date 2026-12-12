@@ -98,7 +98,7 @@ export default async function LocaleLayout({
         />
 
         <SpeedInsights />
-        {/* Umami visit statistics; renders nothing until NEXT_PUBLIC_UMAMI_WEBSITE_ID is set */}
+        {/* Umami visit statistics (no cookies), counted only on the live domain */}
         <Analytics />
       </body>
     </html>

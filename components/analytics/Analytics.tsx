@@ -1,7 +1,6 @@
 // components/analytics/Analytics.tsx
 // Loads the Umami tracker (no cookies) and counts taps on call, WhatsApp, Viber,
-// e-mail, map and Instagram links anywhere on the public site. Renders nothing
-// until NEXT_PUBLIC_UMAMI_WEBSITE_ID is set.
+// e-mail, map and Instagram links anywhere on the public site.
 'use client'
 
 import Script from 'next/script'

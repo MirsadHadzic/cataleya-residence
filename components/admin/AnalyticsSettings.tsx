@@ -5,7 +5,7 @@
 
 import { useEffect, useState } from 'react'
 import { BarChart3, EyeOff, Eye } from 'lucide-react'
-import { OWN_VISITS_KEY, UMAMI_WEBSITE_ID } from '@/lib/analytics'
+import { OWN_VISITS_KEY, UMAMI_DASHBOARD_URL, UMAMI_WEBSITE_ID } from '@/lib/analytics'
 
 export function AnalyticsSettings() {
   const enabled = Boolean(UMAMI_WEBSITE_ID)
@@ -39,7 +39,7 @@ export function AnalyticsSettings() {
         <p className="font-sans text-sm text-gray-600 mt-1">
           {enabled
             ? 'Posjete, izvori posjeta (Google, Instagram, Booking…), pozivi, WhatsApp, Viber i poslani upiti vide se na Umamiju. Bez kolačića, pa nije potreban baner za pristanak.'
-            : 'Otvorite besplatan račun na cloud.umami.is, dodajte stranicu i njen ID upišite na Vercelu kao NEXT_PUBLIC_UMAMI_WEBSITE_ID, pa ponovo objavite stranicu (Redeploy).'}
+            : 'Nedostaje ID stranice s Umamija (lib/analytics.ts ili NEXT_PUBLIC_UMAMI_WEBSITE_ID na Vercelu).'}
         </p>
       </div>
 
@@ -55,7 +55,7 @@ export function AnalyticsSettings() {
         </button>
         {enabled && (
           <a
-            href="https://cloud.umami.is"
+            href={UMAMI_DASHBOARD_URL}
             target="_blank"
             rel="noopener noreferrer"
             className="inline-flex items-center gap-2 px-4 py-2 border border-charcoal text-charcoal text-xs font-sans tracking-widest uppercase hover:bg-white"
