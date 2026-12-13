@@ -30,7 +30,7 @@ Open http://localhost:3000 — admin panel at `/admin/login`.
    - `DATABASE_URL` — use [Supabase](https://supabase.com), [Neon](https://neon.tech), or Vercel Postgres
    - `RESEND_API_KEY`
    - `RESEND_FROM_EMAIL` — a sender address verified with Resend
-   - `BOOKING_EMAIL`
+   - `BOOKING_EMAIL` — one or more addresses, separated by commas, that get new booking requests
    - `ADMIN_PASSWORD`
    - `SESSION_SECRET` (optional — if unset, admin sessions are signed with `ADMIN_PASSWORD`)
    - `NEXT_PUBLIC_UMAMI_WEBSITE_ID` (optional — another Umami website instead of the one in `lib/analytics.ts`)
@@ -107,3 +107,30 @@ uređaju"), once per browser.
 For links posted elsewhere, add UTM tags so Umami shows the source, for example
 `/?utm_source=instagram&utm_medium=social&utm_campaign=bio` (Instagram bio) or
 `/?utm_source=google&utm_medium=organic&utm_campaign=gbp` (website link in the Google Business Profile).
+
+## Booking emails
+
+Emails are sent with [Resend](https://resend.com) from `bookings@cataleyresidence-sarajevo.com`
+(the domain is verified in Resend; its DNS records are in Vercel DNS). All texts are in `lib/email.ts`.
+
+| When | Who gets it |
+|---|---|
+| A guest sends a request (dates are free) | the hosts: every address in Admin → Postavke, or `BOOKING_EMAIL` |
+| The same moment | the guest: "we received your request" |
+| A host confirms the request in the admin | the guest: "your booking is confirmed" |
+| A host sets the request to "Otkazan" and chooses to notify | the guest: "dates not available", with a link to pick other dates |
+
+Requests for dates that are already booked or blocked are refused on the form, before anything
+is saved or sent. Admin → Postavke has a button that sends a test email and shows Resend's exact error.
+
+## To do
+
+- [ ] **Emails in the guest's language.** Guest emails are English only, while the site has five
+  languages. Save the page language with the request (a new `locale` column on `BookingInquiry`;
+  the form already sends `locale`), and translate the four guest emails into bs, de, tr and ar
+  (Arabic right to left). Host emails stay as they are.
+- [ ] **Automatic confirmation.** Today a host confirms every request in the admin. Option: confirm
+  the request automatically when the dates are free (with the same availability check as the admin
+  "Potvrdi" button), send the guest the confirmation, and tell the hosts. Decide first: for which
+  apartments or stays (e.g. a minimum or maximum number of nights), and whether the hosts can still
+  cancel it afterwards.
