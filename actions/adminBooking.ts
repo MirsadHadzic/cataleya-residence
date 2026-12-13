@@ -4,10 +4,16 @@
 import { z } from 'zod'
 import { prisma } from '@/lib/prisma'
 import { revalidatePath } from 'next/cache'
+import { revalidatePublicPages } from '@/lib/revalidate'
 import { redirect } from 'next/navigation'
 import { verifyAdminSession } from '@/lib/auth'
 import { checkAvailability, parseDateInput, validateStayDates } from '@/lib/availability'
 import { sendBookingConfirmation } from '@/lib/email'
+
+// Public apartment pages show availability and prices: refresh them after every change.
+function refreshPublicApartmentPages() {
+  revalidatePublicPages()
+}
 
 // Feature 1: Manual booking
 
@@ -114,6 +120,8 @@ export async function createManualBooking(
   }, settings?.bookingEmail || process.env.BOOKING_EMAIL)
 
   revalidatePath('/admin/bookings')
+  revalidatePath('/admin')
+  refreshPublicApartmentPages()
   redirect(delivery.sent ? '/admin/bookings' : '/admin/bookings?email=failed')
 }
 
@@ -167,6 +175,7 @@ export async function blockDates(
   })
 
   revalidatePath('/admin/bookings')
+  refreshPublicApartmentPages()
   return { success: true, message: 'Datumi su uspješno blokirani.' }
 }
 
@@ -174,6 +183,7 @@ export async function deleteBlockedDate(id: string): Promise<void> {
   await verifyAdminSession()
   await prisma.blockedDate.delete({ where: { id } })
   revalidatePath('/admin/bookings')
+  refreshPublicApartmentPages()
 }
 
 // Feature 3: Season pricing
@@ -222,6 +232,7 @@ export async function createSeasonPrice(
   })
 
   revalidatePath('/admin/pricing')
+  refreshPublicApartmentPages()
   return { success: true, message: 'Sezona je uspješno kreirana.' }
 }
 
@@ -260,6 +271,7 @@ export async function updateSeasonPrice(
   })
 
   revalidatePath('/admin/pricing')
+  refreshPublicApartmentPages()
   return { success: true, message: 'Sezona je ažurirana.' }
 }
 
@@ -267,6 +279,7 @@ export async function deleteSeasonPrice(id: string): Promise<void> {
   await verifyAdminSession()
   await prisma.seasonPrice.delete({ where: { id } })
   revalidatePath('/admin/pricing')
+  refreshPublicApartmentPages()
 }
 
 // Confirm / cancel booking -- used by BookingStatusButtons
@@ -303,9 +316,10 @@ export async function confirmBooking(id: string): Promise<{ message: string }> {
       where: { id },
       data: {
         status: 'CONFIRMED',
-        ...(booking.guestName || inquiry?.name ? {} : { guestName: inquiry?.name }),
-        ...(booking.guestEmail || inquiry?.email ? {} : { guestEmail: inquiry?.email }),
-        ...(booking.guestPhone || inquiry?.phone ? {} : { guestPhone: inquiry?.phone }),
+        // Fill missing guest details from the matching website request.
+        ...(!booking.guestName && inquiry?.name ? { guestName: inquiry.name } : {}),
+        ...(!booking.guestEmail && inquiry?.email ? { guestEmail: inquiry.email } : {}),
+        ...(!booking.guestPhone && inquiry?.phone ? { guestPhone: inquiry.phone } : {}),
       },
     }),
     ...(inquiry ? [
@@ -318,7 +332,8 @@ export async function confirmBooking(id: string): Promise<{ message: string }> {
     console.error(`Booking ${id} confirmed without a guest email address.`)
     revalidatePath('/admin/bookings')
     revalidatePath('/admin')
-    revalidatePath('/apartments')
+    revalidatePublicPages()
+    refreshPublicApartmentPages()
     return { message: 'Rezervacija je potvrđena, ali gost nema unesenu e-mail adresu.' }
   }
   const delivery = await sendBookingConfirmation({
@@ -334,12 +349,27 @@ export async function confirmBooking(id: string): Promise<{ message: string }> {
   revalidatePath('/admin/bookings')
   revalidatePath('/admin/inquiries')
   revalidatePath('/admin')
-  revalidatePath('/apartments')
+  revalidatePublicPages()
+  refreshPublicApartmentPages()
   return {
     message: delivery.sent
       ? 'Rezervacija je potvrđena i e-mail je poslan gostu.'
       : `Rezervacija je potvrđena, ali e-mail nije poslan: ${delivery.error}`,
   }
+}
+
+// Removes a booking for good (test entries, duplicates). Its dates become free at once.
+export async function deleteBooking(id: string): Promise<{ ok: boolean; message: string }> {
+  await verifyAdminSession()
+  try {
+    await prisma.booking.delete({ where: { id } })
+  } catch {
+    return { ok: false, message: 'Rezervacija nije pronađena ili je već obrisana.' }
+  }
+  revalidatePath('/admin/bookings')
+  revalidatePath('/admin')
+  refreshPublicApartmentPages()
+  return { ok: true, message: 'Rezervacija je obrisana.' }
 }
 
 export async function cancelBooking(id: string): Promise<void> {
@@ -350,5 +380,6 @@ export async function cancelBooking(id: string): Promise<void> {
   })
   revalidatePath('/admin/bookings')
   revalidatePath('/admin')
-  revalidatePath('/apartments')
+  revalidatePublicPages()
+  refreshPublicApartmentPages()
 }

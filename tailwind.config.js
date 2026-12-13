@@ -2,24 +2,31 @@ const fg = require('fast-glob')
 const fs = require('fs')
 const path = require('path')
 
-// Windows + folder names like "cataleya-residence+(3)" break Tailwind's absolute-path
-// glob matching, so we read source files with relative globs and pass raw content.
-const sourceFiles = fg.sync(
-  [
-    './app/**/*.{js,ts,jsx,tsx,mdx}',
-    './components/**/*.{js,ts,jsx,tsx,mdx}',
-    './lib/**/*.{js,ts,jsx,tsx,mdx}',
-    './app/globals.css',
-  ],
-  { cwd: __dirname, absolute: true }
-)
+const SOURCE_GLOBS = [
+  './app/**/*.{js,ts,jsx,tsx,mdx}',
+  './components/**/*.{js,ts,jsx,tsx,mdx}',
+  './lib/**/*.{js,ts,jsx,tsx,mdx}',
+  './app/globals.css',
+]
+
+// Usually (Vercel, most machines) Tailwind scans the globs itself and tells the build
+// which files it read, so the CSS is rebuilt as soon as a new class is used.
+// A project folder whose name contains glob characters, like "cataleya-residence+(3)"
+// (Windows copies), breaks Tailwind's glob matching; there the files are read up front
+// instead. That fallback is invisible to the build cache, so after adding classes there,
+// restart `next dev` (or delete .next/cache before a build).
+const folderHasGlobChars = /[()[\]{}*?!+@]/.test(__dirname)
+
+const content = folderHasGlobChars
+  ? fg.sync(SOURCE_GLOBS, { cwd: __dirname, absolute: true }).map((file) => ({
+      raw: fs.readFileSync(file, 'utf8'),
+      extension: path.extname(file).slice(1) || 'html',
+    }))
+  : { relative: true, files: SOURCE_GLOBS }
 
 /** @type {import('tailwindcss').Config} */
 module.exports = {
-  content: sourceFiles.map((file) => ({
-    raw: fs.readFileSync(file, 'utf8'),
-    extension: path.extname(file).slice(1) || 'html',
-  })),
+  content,
   theme: {
     extend: {
       colors: {
@@ -27,6 +34,8 @@ module.exports = {
           DEFAULT: '#C9A227',
           light: '#D9B44A',
           dark: '#A8841F',
+          // Text on light backgrounds: 5.1:1 on ivory (WCAG AA). Brand gold stays for lines, icons and dark sections.
+          deep: '#86650D',
           muted: 'rgba(201,162,39,0.20)',
         },
         champagne: {
@@ -44,11 +53,17 @@ module.exports = {
           muted: '#4A4A4A',
         },
         taupe: {
-          DEFAULT: '#8B7355',
+          // Was #8B7355 (4.2:1 on ivory); now 5.3:1 so body text passes WCAG AA.
+          DEFAULT: '#7A644A',
           light: '#A89070',
           pale: '#D4C4A8',
         },
         rosegold: '#B76E79',
+      },
+      // Jost is loaded as a variable font (300..600). 350 reads better than 300 at small sizes;
+      // Cormorant Garamond has no 350, so serif text stays at 300.
+      fontWeight: {
+        light: '350',
       },
       fontFamily: {
         serif: ['Cormorant Garamond', 'Georgia', 'serif'],

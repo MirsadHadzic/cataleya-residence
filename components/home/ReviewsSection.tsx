@@ -1,105 +1,75 @@
 // components/home/ReviewsSection.tsx
-// Reviews are static -- no Review model in the current schema.
+// Shows the real Google rating with a link to read every review.
+// Earlier versions showed hand-written sample reviews labelled "verified";
+// those were removed because presenting invented reviews as genuine is not allowed.
 
-import { Star } from 'lucide-react'
+import { ArrowUpRight, Star } from 'lucide-react'
+import { getFormatter, getTranslations } from 'next-intl/server'
+import { GOOGLE_REVIEWS } from '@/lib/reviews'
 
-const REVIEWS = [
-  {
-    id: '1',
-    guestName: 'Markus T.',
-    guestCountry: 'Germany',
-    rating: 5,
-    comment:
-      'Great location, very clean apartment and easy check-in. Close to the airport and perfect for short stays.',
-  },
-  {
-    id: '2',
-    guestName: 'Sarah L.',
-    guestCountry: 'United Kingdom',
-    rating: 5,
-    comment:
-      'Spacious and comfortable. Having a grocery store in the building was very convenient. Would book again.',
-  },
-  {
-    id: '3',
-    guestName: 'Faris K.',
-    guestCountry: 'Sweden',
-    rating: 5,
-    comment:
-      'Quiet neighborhood, free parking included, and everything was exactly as described. No surprises.',
-  },
-  {
-    id: '4',
-    guestName: 'Marie D.',
-    guestCountry: 'France',
-    rating: 5,
-    comment:
-      'We stayed for a week for work. The kitchen is well equipped, the Wi-Fi is fast, and the beds are comfortable.',
-  },
-]
+const THEME_KEYS = ['themeCleanliness', 'themeComfort', 'themeHosts', 'themeSupermarket'] as const
 
-export function ReviewsSection() {
+export async function ReviewsSection() {
+  const t = await getTranslations('reviews')
+  const format = await getFormatter()
+  const { rating, count, url } = GOOGLE_REVIEWS
+  const fullStars = Math.round(rating)
+  const ratingText = format.number(rating, { minimumFractionDigits: 1, maximumFractionDigits: 1 })
+
   return (
     <section id="reviews" className="section-padding bg-ivory-warm">
       <div className="container-content">
-        <div className="text-center mb-16">
-          <span className="label-text block mb-4">Verified guest reviews</span>
-          <h2 className="heading-xl text-charcoal mb-4">What guests say</h2>
-          <div className="flex items-center justify-center gap-1 mt-4">
-            {[1, 2, 3, 4, 5].map((i) => (
-              <Star key={i} size={16} className="fill-gold text-gold" />
-            ))}
-            <span className="ml-2 text-taupe text-sm font-sans font-light">
-              5.0 -- Exceptional &middot; 24 reviews
-            </span>
-          </div>
+        <div className="reveal text-center mb-14">
+          <span className="label-text block mb-4">{t('label')}</span>
+          <h2 className="heading-xl text-charcoal mb-5">{t('title')}</h2>
+          <p className="text-taupe max-w-xl mx-auto font-light leading-relaxed">{t('intro')}</p>
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
-          {REVIEWS.map((review, i) => (
+        <div className="reveal max-w-3xl mx-auto bg-white border border-champagne p-8 md:p-12 grid grid-cols-1 md:grid-cols-[auto,1fr] gap-10 md:gap-14 items-center">
+          {/* Rating */}
+          <div className="text-center md:text-start md:pe-14 md:border-e md:border-champagne">
+            <div className="font-serif text-7xl text-charcoal leading-none">{ratingText}</div>
             <div
-              key={review.id}
-              className={`p-8 md:p-10 transition-shadow duration-300 hover:shadow-luxury ${
-                i === 0 ? 'bg-charcoal' : 'bg-white border border-champagne'
-              }`}
+              className="flex gap-1 mt-4 justify-center md:justify-start"
+              role="img"
+              aria-label={t('outOf5', { rating: ratingText })}
             >
-              <div className="flex gap-1 mb-6">
-                {Array.from({ length: review.rating }).map((_, j) => (
-                  <Star key={j} size={12} className="fill-gold text-gold" />
-                ))}
-              </div>
-
-              <blockquote
-                className={`font-serif text-lg leading-relaxed mb-8 ${
-                  i === 0 ? 'text-white/90' : 'text-charcoal'
-                }`}
-              >
-                "{review.comment}"
-              </blockquote>
-
-              <div className="flex items-center gap-4">
-                <div className="w-10 h-10 bg-gold/20 flex items-center justify-center font-serif text-gold text-sm">
-                  {review.guestName.charAt(0)}
-                </div>
-                <div>
-                  <div
-                    className={`font-sans font-500 text-sm ${
-                      i === 0 ? 'text-white' : 'text-charcoal'
-                    }`}
-                  >
-                    {review.guestName}
-                  </div>
-                  <div
-                    className={`text-xs font-light ${
-                      i === 0 ? 'text-white/40' : 'text-taupe'
-                    }`}
-                  >
-                    {review.guestCountry}
-                  </div>
-                </div>
-              </div>
+              {Array.from({ length: 5 }, (_, i) => (
+                <Star
+                  key={i}
+                  size={16}
+                  className={i < fullStars ? 'fill-gold text-gold' : 'text-champagne-dark'}
+                />
+              ))}
             </div>
-          ))}
+            <p className="mt-3 text-sm text-taupe font-sans">
+              {t('count', { count })}
+            </p>
+          </div>
+
+          {/* What guests mention */}
+          <div>
+            <p className="label-text mb-4">{t('mention')}</p>
+            <ul className="flex flex-wrap gap-2">
+              {THEME_KEYS.map((theme) => (
+                <li
+                  key={theme}
+                  className="border border-champagne-dark px-4 py-2 text-sm text-charcoal-muted font-sans"
+                >
+                  {t(theme)}
+                </li>
+              ))}
+            </ul>
+            <a
+              href={url}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="btn-outline mt-8 text-sm"
+            >
+              {t('read')}
+              <ArrowUpRight size={14} className="rtl:-scale-x-100" />
+            </a>
+          </div>
         </div>
       </div>
     </section>

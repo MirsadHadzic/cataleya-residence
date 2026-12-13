@@ -4,13 +4,16 @@
 import { useState, useTransition } from 'react'
 import { confirmBooking, cancelBooking } from '@/actions/adminBooking'
 import { Check, X, Loader2 } from 'lucide-react'
+import { DeleteEntryButton } from '@/components/admin/DeleteEntryButton'
 
 interface Props {
   bookingId: string
   status: string
+  guestName?: string | null
 }
 
-export function BookingStatusButtons({ bookingId, status }: Props) {
+export function BookingStatusButtons({ bookingId, status, guestName }: Props) {
+  const who = guestName || 'rezervacija'
   const [isPending, startTransition] = useTransition()
   const [message, setMessage] = useState('')
 
@@ -27,7 +30,7 @@ export function BookingStatusButtons({ bookingId, status }: Props) {
     startTransition(() => cancelBooking(bookingId))
   }
 
-  // Already in terminal state -- show locked indicator
+  // Confirmed: can still be cancelled (the guest cancelled) or deleted (test entry)
   if (status === 'CONFIRMED') {
     return (
       <div className="space-y-2">
@@ -36,15 +39,31 @@ export function BookingStatusButtons({ bookingId, status }: Props) {
           Potvrđena
         </div>
         {message && <p className="text-xs text-amber-700 bg-amber-50 p-2">{message}</p>}
+        <div className="flex flex-col gap-1.5">
+          <button
+            type="button"
+            onClick={handleCancel}
+            disabled={isPending}
+            className="self-start inline-flex items-center gap-1 text-[11px] font-sans text-gray-600 hover:text-red-600 transition-colors disabled:opacity-50"
+            title="Otkaži rezervaciju (npr. gost je otkazao)"
+          >
+            {isPending ? <Loader2 size={11} className="animate-spin" /> : <X size={11} strokeWidth={2.5} />}
+            Otkaži
+          </button>
+          <DeleteEntryButton kind="booking" id={bookingId} guestName={who} />
+        </div>
       </div>
     )
   }
 
   if (status === 'CANCELLED') {
     return (
-      <div className="flex items-center gap-1.5 text-red-500 text-xs font-sans">
-        <X size={13} strokeWidth={2.5} />
-        Otkazana
+      <div className="space-y-2">
+        <div className="flex items-center gap-1.5 text-red-500 text-xs font-sans">
+          <X size={13} strokeWidth={2.5} />
+          Otkazana
+        </div>
+        <DeleteEntryButton kind="booking" id={bookingId} guestName={who} />
       </div>
     )
   }
@@ -81,6 +100,7 @@ export function BookingStatusButtons({ bookingId, status }: Props) {
         Otkaži
       </button>
       </div>
+      <DeleteEntryButton kind="booking" id={bookingId} guestName={who} />
     </div>
   )
 }

@@ -1,20 +1,21 @@
 // components/home/CtaSection.tsx
-import Link from 'next/link'
+import { getTranslations } from 'next-intl/server'
+import { Link } from '@/i18n/navigation'
 import Image from 'next/image'
 import { getWhatsAppUrl } from '@/lib/utils'
 
-export function CtaSection() {
-  const whatsappUrl = getWhatsAppUrl(
-    "Hello, I'd like to book a stay at Cataleya Residence. Could you help me find availability?"
-  )
+export async function CtaSection() {
+  const t = await getTranslations('cta')
+  const tw = await getTranslations('whatsapp')
+  const whatsappUrl = getWhatsAppUrl(tw('ctaMessage'))
 
   return (
     <section id="contact" className="relative overflow-hidden">
-      {/* Background */}
+      {/* Background: our own living room (no stock photography) */}
       <div className="absolute inset-0">
         <Image
-          src="https://images.unsplash.com/photo-1631049307264-da0ec9d70304?w=1600&q=80"
-          alt="Book your stay at Cataleya Residence"
+          src="/images/apartments/president-suite/hero111.jpg"
+          alt=""
           fill
           className="object-cover"
           sizes="100vw"
@@ -22,21 +23,20 @@ export function CtaSection() {
         <div className="absolute inset-0 bg-charcoal/85" />
       </div>
 
-      <div className="relative z-10 container-narrow text-center py-28 md:py-36">
-        <span className="label-text text-gold block mb-6">Reserve Your Stay</span>
+      <div className="reveal relative z-10 container-narrow text-center py-28 md:py-36">
+        <span className="label-text text-gold block mb-6">{t('label')}</span>
         <h2 className="heading-xl text-white mb-6">
-          Begin Your Sarajevo
+          {t('titleLine1')}
           <br />
-          <em className="text-gold">Experience</em>
+          <em className="text-gold">{t('titleLine2')}</em>
         </h2>
-        <p className="text-white/60 font-light leading-relaxed mb-12 max-w-md mx-auto">
-          Book directly with us for the best available rates, complimentary early check-in 
-          when available, and our personal concierge service from arrival to departure.
+        <p className="text-white/75 font-light leading-relaxed mb-12 max-w-md mx-auto">
+          {t('intro')}
         </p>
 
         <div className="flex flex-col sm:flex-row gap-4 justify-center">
           <Link href="/apartments" className="btn-primary text-sm">
-            View Apartments
+            {t('viewApartments')}
           </Link>
           <a
             href={whatsappUrl}
@@ -44,12 +44,12 @@ export function CtaSection() {
             rel="noopener noreferrer"
             className="btn-outline-white text-sm"
           >
-            Contact via WhatsApp
+            {t('whatsapp')}
           </a>
         </div>
 
-        <p className="mt-8 text-white/30 text-xs font-sans tracking-wide">
-          Best rate guaranteed · No booking fees · Direct contact
+        <p className="mt-8 text-white/60 text-xs font-sans tracking-wide">
+          {t('promise')}
         </p>
       </div>
     </section>

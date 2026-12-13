@@ -33,17 +33,17 @@ Open http://localhost:3000 — admin panel at `/admin/login`.
    - `BOOKING_EMAIL`
    - `ADMIN_PASSWORD`
    - `SESSION_SECRET` (optional — if unset, admin sessions are signed with `ADMIN_PASSWORD`)
+   - `NEXT_PUBLIC_UMAMI_WEBSITE_ID` (optional — another Umami website instead of the one in `lib/analytics.ts`)
 4. Build command: `prisma generate && next build` (or use the default `npm run build` with postinstall).
 5. Initialize an empty production database once:
    ```bash
    npx prisma db push
    ```
-   For an existing Cataleya database, update the apartment names, images, and nightly rates without deleting booking data:
-   ```bash
-   npm run db:update-apartments
-   ```
-   This renames the apartments to Cataleya 1 (€90/night), Cataleya 2 (€80/night) and Cataleya 3 (€70/night).
-   Do not run `db:seed` against a live database; it deletes existing reservations.
+   Do not run `db:update-apartments` any more: it is outdated and would rename the live apartments
+   (on the live site maison-noire is Cataleya 2 at €70 and lumiere-apartment is Cataleya 3 at €80).
+   Apartment texts and facts are updated with `npm run content:apply` (see "Apartment content").
+   Do not run `db:seed` against a live database; it deletes existing reservations (it refuses unless
+   `SEED_ALLOW_RESET=1` is set in production).
 
 ## Git LFS
 
@@ -53,3 +53,57 @@ Large images and videos are stored with Git LFS. Install [Git LFS](https://git-l
 git lfs install
 git clone https://github.com/MirsadHadzic/cataleya-residence.git
 ```
+
+## Languages
+
+The public site is in English (current URLs, no prefix), Bosnian (`/bs`), German (`/de`),
+Turkish (`/tr`) and Arabic (`/ar`, right to left). The admin stays in Bosnian.
+
+- Interface texts: `messages/<language>.json`. Every file has the same keys as `messages/en.json`;
+  a missing key falls back to English.
+- Apartment texts: English is edited in the admin. The other languages are in
+  `content/apartmentTranslations.ts` and are shown only while the English text in the admin
+  still matches `prisma/apartment-content.json`, so an edit in the admin is never hidden by an
+  old translation (it shows in English until the translation is updated).
+- Routes, language names and helpers: `i18n/routing.ts`. Language detection and the admin login
+  check share `middleware.ts`.
+
+## Apartment content
+
+`prisma/apartment-content.json` holds the checked apartment texts and facts (Booking.com listings,
+11 December 2026). On a production build `scripts/apply-apartment-content.mjs` writes them into the
+database once, only for apartments that still have the old template text, and never touches prices.
+Run it by hand with `npm run content:apply` (needs `DATABASE_URL`).
+
+## Getting here, Nearby, Sarajevo, FAQ
+
+Places, travel times and map routes are in `lib/locationGuide.ts` (routes and coordinates
+© OpenStreetMap contributors); their names and descriptions are in `messages/*.json`.
+
+## Visit statistics
+
+The public site sends anonymous visit statistics to [Umami Cloud](https://cloud.umami.is/analytics/eu/websites)
+(no cookies, so no consent banner). The website ID is in `lib/analytics.ts`;
+`NEXT_PUBLIC_UMAMI_WEBSITE_ID` can override it (read at build time, so redeploy after changing it).
+Umami counts visits only on the domain in `NEXT_PUBLIC_SITE_URL` (with and without `www`),
+so Vercel previews and local builds are not counted.
+
+Events (names as shown in Umami, with the property `mjesto` = where on the page):
+
+| Event | When |
+| --- | --- |
+| Upit započet | first tap into the booking form (property `apartman`) |
+| Upit poslan | booking request saved (`apartman`, `nocenja`, `gosti`; never names, e-mails or phones) |
+| Termin zauzet | the chosen dates were already booked (`apartman`) |
+| Poziv, WhatsApp, Viber, E-mail, Instagram | tap on a `tel:`, WhatsApp, Viber, `mailto:` or Instagram link |
+| Upute do apartmana, Ruta na mapi | Google Maps directions to the apartments, or from them to a place in the guide |
+| Google profil i recenzije, Preporuka na mapi | Google Maps link to our profile, or to a recommended place |
+
+Links are recognised by their address in `lib/analytics.ts`, so new links are counted without
+extra code. Mark a part of a page with `data-track-area="..."` to name it in `mjesto`.
+Owners can stop counting their own visits in Admin → Postavke ("Ne broji moje posjete na ovom
+uređaju"), once per browser.
+
+For links posted elsewhere, add UTM tags so Umami shows the source, for example
+`/?utm_source=instagram&utm_medium=social&utm_campaign=bio` (Instagram bio) or
+`/?utm_source=google&utm_medium=organic&utm_campaign=gbp` (website link in the Google Business Profile).

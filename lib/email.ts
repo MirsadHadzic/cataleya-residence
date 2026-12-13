@@ -205,7 +205,7 @@ function buildGuestHtml(d: BookingEmailData): string {
     <p style="margin:0 0 16px;color:#4A4A4A;font-size:14px;font-family:Arial,sans-serif;line-height:1.7;font-weight:300;">
       If you need anything in the meantime or want to confirm immediately, feel free to reach out directly.
     </p>
-    <a href="${WHATSAPP}" style="display:inline-block;background:#25D366;color:#fff;text-decoration:none;padding:12px 28px;font-size:11px;letter-spacing:2px;text-transform:uppercase;font-family:Arial,sans-serif;">Message us on WhatsApp</a>
+    <a href="${WHATSAPP}" style="display:inline-block;background:#25D366;color:#1c1c1c;text-decoration:none;padding:12px 28px;font-size:11px;letter-spacing:2px;text-transform:uppercase;font-family:Arial,sans-serif;">Message us on WhatsApp</a>
   </td></tr>
   <tr><td style="padding:24px 40px;border-top:1px solid #F2E3C6;">
     <p style="margin:0;color:#4A4A4A;font-size:14px;font-family:Georgia,serif;font-style:italic;line-height:1.7;">We look forward to hosting you in Sarajevo.</p>
@@ -308,17 +308,51 @@ export async function sendBookingConfirmation(
   data: BookingEmailData,
   replyTo?: string
 ): Promise<EmailDeliveryResult> {
+  // Guest-facing: English, the language of the website.
   const safeName = escapeHtml(data.name)
   const safeApartment = escapeHtml(data.apartmentName)
   const nights = getNights(data.checkIn, data.checkOut)
-  const details = `Apartman: ${data.apartmentName}\nDolazak: ${formatDate(data.checkIn)}\nOdlazak: ${formatDate(data.checkOut)}\nBroj noćenja: ${nights}\nBroj gostiju: ${data.guests}`
-  const html = `<!DOCTYPE html><html lang="bs"><head><meta charset="UTF-8"/></head><body style="margin:0;padding:40px 20px;background:#FAF8F4;font-family:Arial,sans-serif;"><table width="600" style="max-width:600px;width:100%;margin:auto;background:#fff;border:1px solid #E8D0A9;"><tr><td style="background:#1C1C1C;padding:28px 36px;color:#fff;"><span style="color:#C9A227;text-transform:uppercase;letter-spacing:3px;">Cataleya Residence</span></td></tr><tr><td style="padding:32px 36px;color:#4A4A4A;line-height:1.7;"><h1 style="color:#1C1C1C;font-size:24px;font-weight:400;">Rezervacija je potvrđena</h1><p>Poštovani/a ${safeName},</p><p>Potvrđujemo Vašu rezervaciju apartmana <strong>${safeApartment}</strong>.</p><p><strong>Dolazak:</strong> ${formatDate(data.checkIn)}<br/><strong>Odlazak:</strong> ${formatDate(data.checkOut)}<br/><strong>Noćenja:</strong> ${nights}<br/><strong>Broj gostiju:</strong> ${data.guests}</p><p>Radujemo se Vašem dolasku u Sarajevo.</p></td></tr><tr><td style="background:#F5F0E8;padding:18px;text-align:center;color:#8B7355;">Cataleya Residence — Sarajevo, Bosna i Hercegovina</td></tr></table></body></html>`
+  const details = `Apartment: ${data.apartmentName}\nCheck-in: ${formatDate(data.checkIn)}\nCheck-out: ${formatDate(data.checkOut)}\nNights: ${nights}\nGuests: ${data.guests}`
+  const html = `<!DOCTYPE html><html lang="en"><head><meta charset="UTF-8"/></head><body style="margin:0;padding:40px 20px;background:#FAF8F4;font-family:Arial,sans-serif;"><table width="600" style="max-width:600px;width:100%;margin:auto;background:#fff;border:1px solid #E8D0A9;"><tr><td style="background:#1C1C1C;padding:28px 36px;color:#fff;"><span style="color:#C9A227;text-transform:uppercase;letter-spacing:3px;">Cataleya Residence</span></td></tr><tr><td style="padding:32px 36px;color:#4A4A4A;line-height:1.7;"><h1 style="color:#1C1C1C;font-size:24px;font-weight:400;">Your booking is confirmed</h1><p>Dear ${safeName},</p><p>We are happy to confirm your stay in <strong>${safeApartment}</strong>.</p><p><strong>Check-in:</strong> ${formatDate(data.checkIn)}<br/><strong>Check-out:</strong> ${formatDate(data.checkOut)}<br/><strong>Nights:</strong> ${nights}<br/><strong>Guests:</strong> ${data.guests}</p><p>Our address is Barska 2C, 71210 Ilidža, Sarajevo. If you have any questions before you arrive, just reply to this email or message us on <a href="${WHATSAPP}" style="color:#86650D;">WhatsApp</a>.</p><p>We look forward to welcoming you to Sarajevo.</p></td></tr><tr><td style="background:#F5F0E8;padding:18px;text-align:center;color:#7A644A;">Cataleya Residence – Ilidža, Sarajevo, Bosnia and Herzegovina</td></tr></table></body></html>`
   return sendEmail({
     from: FROM_ADDRESS,
     to: data.email,
     ...(replyTo ? { replyTo } : {}),
-    subject: 'Vaša rezervacija je potvrđena - Cataleya Residence',
+    subject: 'Your booking is confirmed - Cataleya Residence',
     html,
-    text: `Poštovani/a ${data.name},\n\nVaša rezervacija je potvrđena.\n\n${details}\n\nRadujemo se Vašem dolasku u Sarajevo.\nCataleya Residence`,
+    text: `Dear ${data.name},\n\nWe are happy to confirm your booking.\n\n${details}\n\nAddress: Barska 2C, 71210 Ilidža, Sarajevo\nWhatsApp: ${WHATSAPP}\n\nWe look forward to welcoming you to Sarajevo.\nCataleya Residence`,
   }, 'Potvrda rezervacije gostu')
+}
+
+// --- Diagnostics (admin) -----------------------------------------------------
+
+/** What the server knows about the email setup, without calling Resend. */
+export function getEmailConfigStatus() {
+  const from = process.env.RESEND_FROM_EMAIL
+  return {
+    hasApiKey: Boolean(process.env.RESEND_API_KEY),
+    from: FROM_ADDRESS,
+    // resend.dev is Resend's test sender: it can only deliver to the Resend account owner.
+    fromIsTestSender: !from || /resend\.dev/i.test(from),
+    envBookingEmail: process.env.BOOKING_EMAIL || null,
+  }
+}
+
+/** Sends a test email and returns Resend's exact error, so the admin can see what to fix. */
+export async function sendDiagnosticEmail(to: string): Promise<EmailDeliveryResult> {
+  const apiKey = process.env.RESEND_API_KEY
+  if (!apiKey) return { sent: false, error: 'RESEND_API_KEY nije postavljen na Vercelu.' }
+  try {
+    const { error } = await new Resend(apiKey).emails.send({
+      from: FROM_ADDRESS,
+      to,
+      subject: 'Test obavijesti - Cataleya Residence',
+      text: 'Ovo je testni e-mail iz admin panela. Ako ga vidite, obavijesti o novim upitima stižu na ovu adresu.',
+      html: '<p>Ovo je testni e-mail iz admin panela.</p><p>Ako ga vidite, obavijesti o novim upitima stižu na ovu adresu.</p>',
+    })
+    if (error) return { sent: false, error: `${error.name ?? 'Greška'}: ${error.message}` }
+    return { sent: true }
+  } catch (err) {
+    return { sent: false, error: err instanceof Error ? err.message : String(err) }
+  }
 }

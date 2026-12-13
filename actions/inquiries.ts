@@ -3,6 +3,7 @@
 
 import { prisma } from '@/lib/prisma'
 import { revalidatePath } from 'next/cache'
+import { revalidatePublicPages } from '@/lib/revalidate'
 import { verifyAdminSession } from '@/lib/auth'
 import { sendBookingConfirmation } from '@/lib/email'
 import {
@@ -19,6 +20,19 @@ export async function updateInquiryStatus(
   await verifyAdminSession()
   await prisma.bookingInquiry.update({ where: { id }, data: { status } })
   revalidatePath('/admin/inquiries')
+}
+
+// Removes a request for good. A booking already made from it stays in Rezervacije.
+export async function deleteInquiry(id: string): Promise<{ ok: boolean; message: string }> {
+  await verifyAdminSession()
+  try {
+    await prisma.bookingInquiry.delete({ where: { id } })
+  } catch {
+    return { ok: false, message: 'Zahtjev nije pronađen ili je već obrisan.' }
+  }
+  revalidatePath('/admin/inquiries')
+  revalidatePath('/admin')
+  return { ok: true, message: 'Zahtjev je obrisan.' }
 }
 
 export async function convertInquiryToBooking(inquiryId: string): Promise<{ ok: boolean; message: string }> {
@@ -102,7 +116,9 @@ export async function convertInquiryToBooking(inquiryId: string): Promise<{ ok: 
   revalidatePath('/admin/inquiries')
   revalidatePath('/admin/bookings')
   revalidatePath('/admin')
-  revalidatePath('/apartments')
+  revalidatePublicPages()
+  // The public calendar on the apartment page must show the new booking.
+  revalidatePublicPages()
   return {
     ok: true,
     message: emailResult.sent

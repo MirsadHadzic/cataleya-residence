@@ -1,3 +1,6 @@
+// OUTDATED (11 December 2026): this script maps lumiere-apartment to "Cataleya 2", but on the live site
+// lumiere-apartment is Cataleya 3 and maison-noire is Cataleya 2. Do not run it; apartment texts and facts
+// now come from prisma/apartment-content.json (see scripts/apply-apartment-content.mjs).
 import { PrismaClient } from '@prisma/client'
 
 const prisma = new PrismaClient()

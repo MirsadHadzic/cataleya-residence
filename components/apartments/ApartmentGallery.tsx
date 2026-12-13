@@ -1,7 +1,8 @@
 // components/apartments/ApartmentGallery.tsx
 'use client'
 
-import { useState, useCallback } from 'react'
+import { useState, useCallback, useRef } from 'react'
+import { useTranslations } from 'next-intl'
 import Image from 'next/image'
 import Lightbox from 'yet-another-react-lightbox'
 import 'yet-another-react-lightbox/styles.css'
@@ -16,104 +17,102 @@ interface Props {
   name: string
 }
 
+// From tablet width up: a mosaic of one large photo (2 x 2) and up to four smaller ones
+// in a 4-column grid; with fewer photos the smaller tiles grow to fill the space.
+// On phones the same photos are a swipeable strip, so the first photo is loaded only once.
+function mosaicClass(index: number, count: number): string {
+  if (index >= 5) return 'md:hidden'
+  if (index === 0) {
+    if (count === 1) return 'md:col-span-4 md:row-span-2'
+    if (count === 2) return 'md:col-span-3 md:row-span-2'
+    return 'md:col-span-2 md:row-span-2'
+  }
+  if (count === 2) return 'md:col-span-1 md:row-span-2'
+  if (count === 3) return 'md:col-span-2 md:row-span-1'
+  if (count === 4 && index === 1) return 'md:col-span-2 md:row-span-1'
+  return 'md:col-span-1 md:row-span-1'
+}
+
 export function ApartmentGallery({ images, name }: Props) {
+  const t = useTranslations('gallery')
   const [open, setOpen] = useState(false)
   const [index, setIndex] = useState(0)
+  const [current, setCurrent] = useState(0)
+  const strip = useRef<HTMLDivElement>(null)
 
   const openAt = useCallback((i: number) => {
     setIndex(i)
     setOpen(true)
   }, [])
 
-  const slides = images.map((src) => ({ src }))
+  // Which photo is in view in the phone strip, for the "3 / 9" counter.
+  const onStripScroll = useCallback(() => {
+    const el = strip.current
+    // scrollLeft is negative on right-to-left pages
+    if (el && el.clientWidth > 0) setCurrent(Math.round(Math.abs(el.scrollLeft) / el.clientWidth))
+  }, [])
 
   if (!images || images.length === 0) {
     return (
       <div className="w-full h-64 bg-champagne flex items-center justify-center mt-20 md:mt-24">
-        <span className="text-taupe text-sm font-sans">No images available</span>
+        <span className="text-taupe text-sm font-sans">{t('none')}</span>
       </div>
     )
   }
 
-  const main = images[0]
-  const thumbs = images.slice(1, 5)
-  const remaining = images.length - 5
+  // Full-screen photos go through Next.js image optimisation (about 1920 px wide)
+  // instead of the 2-4 MB camera originals.
+  const slides = images.map((src) => ({
+    src: src.startsWith('/') ? `/_next/image?url=${encodeURIComponent(src)}&w=1920&q=80` : src,
+  }))
+
+  const total = images.length
+  const shown = Math.min(total, 5)
 
   return (
     <>
-      <div className="mt-20 md:mt-24">
-        {images.length === 1 ? (
-          // Single image -- full width, clickable
-          <div
-            className="relative w-full h-[50vw] min-h-[320px] max-h-[600px] cursor-pointer group"
-            onClick={() => openAt(0)}
-          >
-            <Image src={main} alt={name} fill priority className="object-cover" sizes="100vw" />
-            <div className="absolute inset-0 bg-black/0 group-hover:bg-black/10 transition-colors duration-300" />
-            <ViewAllButton total={1} onClick={() => openAt(0)} />
-          </div>
-        ) : (
-          // Grid: large main + thumbnails
-          <div className="grid gap-1" style={{ gridTemplateColumns: '2fr 1fr', gridTemplateRows: 'repeat(2, 200px)', maxHeight: '420px' }}>
-            {/* Main image */}
-            <div
-              className="relative overflow-hidden cursor-pointer group"
-              style={{ gridRow: '1 / 3' }}
-              onClick={() => openAt(0)}
+      <div className="relative mt-20 md:mt-28 md:mx-auto md:w-full md:max-w-[var(--max-width-content)] md:px-8 lg:px-12">
+        <div
+          ref={strip}
+          onScroll={onStripScroll}
+          className="flex overflow-x-auto snap-x snap-mandatory scrollbar-none md:grid md:grid-cols-4 md:grid-rows-2 md:gap-2 md:h-[460px] lg:h-[560px] md:overflow-hidden"
+          aria-label={t('photos', { name })}
+        >
+          {images.map((img, i) => (
+            <button
+              key={img}
+              type="button"
+              onClick={() => openAt(i)}
+              className={`relative shrink-0 w-full aspect-[4/3] snap-center overflow-hidden group md:w-auto md:aspect-auto ${mosaicClass(i, shown)}`}
+              aria-label={t('open', { n: i + 1, total })}
             >
               <Image
-                src={main}
-                alt={`${name} -- main view`}
+                src={img}
+                alt={i === 0 ? t('mainAlt', { name }) : t('photoAlt', { name, n: i + 1 })}
                 fill
-                priority
-                className="object-cover transition-transform duration-500 group-hover:scale-105"
-                sizes="(max-width: 768px) 100vw, 60vw"
+                priority={i === 0}
+                className="object-cover transition-transform duration-700 ease-out md:group-hover:scale-105"
+                sizes={i === 0 ? '(max-width: 767px) 100vw, 640px' : '(max-width: 767px) 100vw, 320px'}
               />
-              <div className="absolute inset-0 bg-black/0 group-hover:bg-black/10 transition-colors duration-300" />
-            </div>
+              <span className="absolute inset-0 bg-black/0 md:group-hover:bg-black/10 transition-colors duration-300" />
+            </button>
+          ))}
+        </div>
 
-            {/* Thumbnails */}
-            {thumbs.map((img, i) => {
-              const isLast = i === thumbs.length - 1 && remaining > 0
-              return (
-                <div
-                  key={img}
-                  className="relative overflow-hidden cursor-pointer group"
-                  onClick={() => openAt(i + 1)}
-                >
-                  <Image
-                    src={img}
-                    alt={`${name} -- view ${i + 2}`}
-                    fill
-                    className="object-cover transition-transform duration-500 group-hover:scale-105"
-                    sizes="20vw"
-                  />
-                  <div className="absolute inset-0 bg-black/0 group-hover:bg-black/10 transition-colors duration-300" />
-                  {/* +X overlay on last thumbnail */}
-                  {isLast && (
-                    <div
-                      className="absolute inset-0 bg-black/50 flex items-center justify-center"
-                      onClick={(e) => { e.stopPropagation(); openAt(i + 1) }}
-                    >
-                      <span className="text-white font-serif text-lg">+{remaining + 1}</span>
-                    </div>
-                  )}
-                </div>
-              )
-            })}
-          </div>
-        )}
+        {/* Phones: position in the strip */}
+        <span className="md:hidden absolute bottom-3 end-3 bg-charcoal/80 text-white text-xs font-sans px-2.5 py-1" aria-hidden="true">
+          {current + 1} / {total}
+        </span>
 
-        {/* "View all photos" button below grid */}
-        {images.length > 1 && (
-          <button
-            onClick={() => openAt(0)}
-            className="mt-3 flex items-center gap-2 text-xs font-sans tracking-widest uppercase text-taupe hover:text-gold transition-colors duration-300"
-          >
-            <Images size={14} strokeWidth={1.5} />
-            View all {images.length} photos
-          </button>
-        )}
+        {/* Tablets and desktops: open the full gallery */}
+        <button
+          type="button"
+          onClick={() => openAt(0)}
+          className="hidden md:flex absolute bottom-4 end-12 lg:end-16 items-center gap-2 bg-ivory/90 backdrop-blur-sm px-4 py-2.5 text-charcoal text-xs font-sans tracking-widest uppercase shadow-luxury hover:bg-ivory transition-colors duration-300"
+        >
+          <Images size={14} strokeWidth={1.5} aria-hidden="true" />
+          {total > 1 ? t('showAll', { count: total }) : t('viewPhoto')}
+        </button>
       </div>
 
       {/* Lightbox */}
@@ -131,18 +130,5 @@ export function ApartmentGallery({ images, name }: Props) {
         thumbnails={{ position: 'bottom', width: 80, height: 60, border: 1, borderRadius: 0, padding: 2, gap: 4 }}
       />
     </>
-  )
-}
-
-// Small overlay button on single-image hero
-function ViewAllButton({ total, onClick }: { total: number; onClick: () => void }) {
-  return (
-    <button
-      onClick={(e) => { e.stopPropagation(); onClick() }}
-      className="absolute bottom-4 right-4 flex items-center gap-2 bg-white/90 backdrop-blur-sm px-4 py-2 text-charcoal text-xs font-sans tracking-widest uppercase hover:bg-white transition-colors duration-300"
-    >
-      <Images size={13} strokeWidth={1.5} />
-      View all photos
-    </button>
   )
 }
