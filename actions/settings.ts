@@ -5,7 +5,7 @@ import { z } from 'zod'
 import { prisma } from '@/lib/prisma'
 import { revalidatePath } from 'next/cache'
 import { verifyAdminSession } from '@/lib/auth'
-import { sendDiagnosticEmail } from '@/lib/email'
+import { parseEmailList, sendDiagnosticEmail } from '@/lib/email'
 
 const settingsSchema = z.object({
   siteName:       z.string().min(1, 'Naziv stranice je obavezan.'),
@@ -13,7 +13,13 @@ const settingsSchema = z.object({
   phoneNumber:    z.string().min(5, 'Broj telefona je obavezan.'),
   whatsappNumber: z.string().min(5, 'WhatsApp broj je obavezan.'),
   viberNumber:    z.string().min(5, 'Viber broj je obavezan.'),
-  bookingEmail:   z.string().email('Unesite ispravnu adresu za obavijesti.'),
+  bookingEmail:   z
+    .string()
+    .transform((v) => parseEmailList(v).join(', '))
+    .refine(
+      (v) => v.length > 0 && parseEmailList(v).every((e) => z.string().email().safeParse(e).success),
+      'Unesite ispravne adrese za obavijesti, odvojene zarezom.'
+    ),
   currency:       z.string().min(1).default('EUR'),
 })
 

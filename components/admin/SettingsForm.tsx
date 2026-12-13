@@ -61,8 +61,8 @@ export function SettingsForm({ defaults }: { defaults: Defaults }) {
 
       <div>
         <label className="block text-xs font-sans uppercase tracking-widest text-gray-500 mb-2">E-mail za obavijesti o rezervacijama</label>
-        <input name="bookingEmail" type="email" required defaultValue={defaults.bookingEmail} className={inp} />
-        <p className="text-xs text-gray-400 mt-1 font-light">Na ovu adresu stižu novi zahtjevi za rezervaciju.</p>
+        <input name="bookingEmail" type="text" required defaultValue={defaults.bookingEmail} className={inp} />
+        <p className="text-xs text-gray-400 mt-1 font-light">Na ove adrese stižu novi zahtjevi za rezervaciju. Više adresa odvojite zarezom.</p>
         {err.bookingEmail && <p className="text-red-500 text-xs mt-1">{err.bookingEmail[0]}</p>}
       </div>
 

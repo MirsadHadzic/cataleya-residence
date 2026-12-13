@@ -5,6 +5,14 @@ const SITE_NAME = 'Cataleya Residence'
 const WHATSAPP = 'https://wa.me/387603088762'
 const FROM_ADDRESS = process.env.RESEND_FROM_EMAIL || 'Cataleya Residence <onboarding@resend.dev>'
 
+/** "a@x.com, b@y.com" -> ['a@x.com', 'b@y.com']: several people can get booking notifications. */
+export function parseEmailList(value?: string | null): string[] {
+  return (value ?? '')
+    .split(/[,;\s]+/)
+    .map((e) => e.trim())
+    .filter(Boolean)
+}
+
 export interface EmailDeliveryResult {
   sent: boolean
   error?: string
@@ -275,14 +283,15 @@ export async function sendBookingNotification(
   data: BookingEmailData,
   recipient?: string
 ): Promise<EmailDeliveryResult> {
-  if (!recipient) {
+  const to = parseEmailList(recipient)
+  if (to.length === 0) {
     const error = 'Adresa za obavijesti o rezervacijama nije podešena.'
     console.error(error)
     return { sent: false, error }
   }
   return sendEmail({
     from: FROM_ADDRESS,
-    to: recipient,
+    to,
     replyTo: data.email,
     subject: `New Booking Request - ${data.apartmentName} - ${data.name}`,
     html: buildAdminHtml(data),
@@ -297,7 +306,7 @@ export async function sendBookingRequestReceived(
   return sendEmail({
     from: FROM_ADDRESS,
     to: data.email,
-    ...(replyTo ? { replyTo } : {}),
+    ...(parseEmailList(replyTo).length ? { replyTo: parseEmailList(replyTo) } : {}),
     subject: 'Your booking request - Cataleya Residence',
     html: buildGuestHtml(data),
     text: buildGuestText(data),
@@ -317,7 +326,7 @@ export async function sendBookingConfirmation(
   return sendEmail({
     from: FROM_ADDRESS,
     to: data.email,
-    ...(replyTo ? { replyTo } : {}),
+    ...(parseEmailList(replyTo).length ? { replyTo: parseEmailList(replyTo) } : {}),
     subject: 'Your booking is confirmed - Cataleya Residence',
     html,
     text: `Dear ${data.name},\n\nWe are happy to confirm your booking.\n\n${details}\n\nAddress: Barska 2C, 71210 Ilidža, Sarajevo\nWhatsApp: ${WHATSAPP}\n\nWe look forward to welcoming you to Sarajevo.\nCataleya Residence`,
@@ -339,13 +348,13 @@ export function getEmailConfigStatus() {
 }
 
 /** Sends a test email and returns Resend's exact error, so the admin can see what to fix. */
-export async function sendDiagnosticEmail(to: string): Promise<EmailDeliveryResult> {
+export async function sendDiagnosticEmail(recipients: string): Promise<EmailDeliveryResult> {
   const apiKey = process.env.RESEND_API_KEY
   if (!apiKey) return { sent: false, error: 'RESEND_API_KEY nije postavljen na Vercelu.' }
   try {
     const { error } = await new Resend(apiKey).emails.send({
       from: FROM_ADDRESS,
-      to,
+      to: parseEmailList(recipients),
       subject: 'Test obavijesti - Cataleya Residence',
       text: 'Ovo je testni e-mail iz admin panela. Ako ga vidite, obavijesti o novim upitima stižu na ovu adresu.',
       html: '<p>Ovo je testni e-mail iz admin panela.</p><p>Ako ga vidite, obavijesti o novim upitima stižu na ovu adresu.</p>',
