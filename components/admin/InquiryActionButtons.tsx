@@ -2,7 +2,7 @@
 'use client'
 
 import { useTransition, useState } from 'react'
-import { updateInquiryStatus, convertInquiryToBooking } from '@/actions/inquiries'
+import { updateInquiryStatus, convertInquiryToBooking, declineInquiry } from '@/actions/inquiries'
 import { ArrowRight, Loader2 } from 'lucide-react'
 import { DeleteEntryButton } from '@/components/admin/DeleteEntryButton'
 
@@ -21,6 +21,19 @@ export function InquiryActionButtons({ inquiryId, currentStatus, apartmentName, 
   const handleStatus = (status: 'PENDING' | 'CONTACTED' | 'CANCELLED') => {
     start(async () => {
       await updateInquiryStatus(inquiryId, status)
+    })
+  }
+
+  const handleDecline = () => {
+    const notifyGuest = confirm(
+      `Otkazati zahtjev gosta ${guestName}.\n\n` +
+        'U redu = gostu se šalje e-mail da termin nije dostupan.\n' +
+        'Odustani = samo se promijeni status, bez e-maila (npr. za spam ili duplikat).'
+    )
+    start(async () => {
+      const result = await declineInquiry(inquiryId, notifyGuest)
+      setMessage(result.message)
+      setHasError(!result.ok)
     })
   }
 
@@ -48,7 +61,9 @@ export function InquiryActionButtons({ inquiryId, currentStatus, apartmentName, 
           const status = e.target.value
           if (status === 'CONFIRMED') {
             void handleConvert()
-          } else if (status === 'PENDING' || status === 'CONTACTED' || status === 'CANCELLED') {
+          } else if (status === 'CANCELLED') {
+            handleDecline()
+          } else if (status === 'PENDING' || status === 'CONTACTED') {
             handleStatus(status)
           }
         }}

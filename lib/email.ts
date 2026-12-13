@@ -333,6 +333,28 @@ export async function sendBookingConfirmation(
   }, 'Potvrda rezervacije gostu')
 }
 
+/** Tells the guest their request was declined, with a link to pick other dates. */
+export async function sendBookingDeclined(
+  data: Pick<BookingEmailData, 'apartmentName' | 'checkIn' | 'checkOut' | 'guests' | 'name' | 'email'> & {
+    apartmentUrl: string
+  },
+  replyTo?: string
+): Promise<EmailDeliveryResult> {
+  const safeName = escapeHtml(data.name)
+  const safeApartment = escapeHtml(data.apartmentName)
+  const safeUrl = escapeHtml(data.apartmentUrl)
+  const nights = getNights(data.checkIn, data.checkOut)
+  const html = `<!DOCTYPE html><html lang="en"><head><meta charset="UTF-8"/></head><body style="margin:0;padding:40px 20px;background:#FAF8F4;font-family:Arial,sans-serif;"><table width="600" style="max-width:600px;width:100%;margin:auto;background:#fff;border:1px solid #E8D0A9;"><tr><td style="background:#1C1C1C;padding:28px 36px;color:#fff;"><span style="color:#C9A227;text-transform:uppercase;letter-spacing:3px;">Cataleya Residence</span></td></tr><tr><td style="padding:32px 36px;color:#4A4A4A;line-height:1.7;"><h1 style="color:#1C1C1C;font-size:24px;font-weight:400;">About your booking request</h1><p>Dear ${safeName},</p><p>Thank you for your interest in <strong>${safeApartment}</strong>. Unfortunately, we are not able to accept your request for these dates:</p><p><strong>Check-in:</strong> ${formatDate(data.checkIn)}<br/><strong>Check-out:</strong> ${formatDate(data.checkOut)}<br/><strong>Nights:</strong> ${nights}<br/><strong>Guests:</strong> ${data.guests}</p><p>We would be glad to host you on other dates. You can see which dates are free in the calendar on our website.</p><p style="margin:24px 0;"><a href="${safeUrl}" style="display:inline-block;background:#C9A227;color:#1C1C1C;text-decoration:none;padding:12px 24px;font-size:11px;letter-spacing:2px;text-transform:uppercase;">Choose other dates</a></p><p>If you have any questions, just reply to this email or message us on <a href="${WHATSAPP}" style="color:#86650D;">WhatsApp</a>.</p><p>Kind regards,<br/>The Cataleya Residence team</p></td></tr><tr><td style="background:#F5F0E8;padding:18px;text-align:center;color:#7A644A;">Cataleya Residence – Ilidža, Sarajevo, Bosnia and Herzegovina</td></tr></table></body></html>`
+  return sendEmail({
+    from: FROM_ADDRESS,
+    to: data.email,
+    ...(parseEmailList(replyTo).length ? { replyTo: parseEmailList(replyTo) } : {}),
+    subject: 'Your booking request - Cataleya Residence',
+    html,
+    text: `Dear ${data.name},\n\nThank you for your interest in ${data.apartmentName}. Unfortunately, we are not able to accept your request for these dates:\n\nCheck-in: ${formatDate(data.checkIn)}\nCheck-out: ${formatDate(data.checkOut)}\nNights: ${nights}\nGuests: ${data.guests}\n\nWe would be glad to host you on other dates. See which dates are free: ${data.apartmentUrl}\n\nQuestions? Reply to this email or message us on WhatsApp: ${WHATSAPP}\n\nKind regards,\nThe Cataleya Residence team`,
+  }, 'Obavijest gostu o odbijenom zahtjevu')
+}
+
 // --- Diagnostics (admin) -----------------------------------------------------
 
 /** What the server knows about the email setup, without calling Resend. */

@@ -5,7 +5,8 @@ import { prisma } from '@/lib/prisma'
 import { revalidatePath } from 'next/cache'
 import { revalidatePublicPages } from '@/lib/revalidate'
 import { verifyAdminSession } from '@/lib/auth'
-import { sendBookingConfirmation } from '@/lib/email'
+import { sendBookingConfirmation, sendBookingDeclined } from '@/lib/email'
+import { SITE_URL } from '@/lib/site'
 import {
   checkAvailability,
   nightsBetween,
@@ -20,6 +21,40 @@ export async function updateInquiryStatus(
   await verifyAdminSession()
   await prisma.bookingInquiry.update({ where: { id }, data: { status } })
   revalidatePath('/admin/inquiries')
+}
+
+// Declines a request; optionally tells the guest by email (not for spam or duplicates).
+export async function declineInquiry(
+  id: string,
+  notifyGuest: boolean
+): Promise<{ ok: boolean; message: string }> {
+  await verifyAdminSession()
+  const inq = await prisma.bookingInquiry.findUnique({
+    where: { id },
+    include: { apartment: { select: { name: true, slug: true } } },
+  })
+  if (!inq) return { ok: false, message: 'Zahtjev nije pronađen.' }
+
+  await prisma.bookingInquiry.update({ where: { id }, data: { status: 'CANCELLED' } })
+  revalidatePath('/admin/inquiries')
+  revalidatePath('/admin')
+
+  if (!notifyGuest) return { ok: true, message: 'Zahtjev je otkazan. Gostu nije poslan e-mail.' }
+
+  const settings = await prisma.siteSettings.findFirst({ select: { bookingEmail: true } })
+  const result = await sendBookingDeclined({
+    apartmentName: inq.apartment.name,
+    apartmentUrl: `${SITE_URL}/apartments/${inq.apartment.slug}`,
+    checkIn: inq.checkIn,
+    checkOut: inq.checkOut,
+    guests: inq.guests,
+    name: inq.name,
+    email: inq.email,
+  }, settings?.bookingEmail || process.env.BOOKING_EMAIL)
+
+  return result.sent
+    ? { ok: true, message: `Zahtjev je otkazan i gost je obaviješten e-mailom (${inq.email}).` }
+    : { ok: false, message: `Zahtjev je otkazan, ali e-mail gostu nije poslan: ${result.error}` }
 }
 
 // Removes a request for good. A booking already made from it stays in Rezervacije.
