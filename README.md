@@ -27,7 +27,12 @@ Open http://localhost:3000 — admin panel at `/admin/login`.
 1. Push this repo to GitHub (images use **Git LFS**).
 2. Import the repo at [vercel.com/new](https://vercel.com/new).
 3. Add environment variables (same as `.env.example`):
-   - `DATABASE_URL` — use [Supabase](https://supabase.com), [Neon](https://neon.tech), or Vercel Postgres
+   - `DATABASE_URL` — use [Supabase](https://supabase.com), [Neon](https://neon.tech), or Vercel Postgres.
+     With Supabase, Vercel must use the **transaction pooler**: port `6543` with
+     `?pgbouncer=true&connection_limit=1` at the end, e.g.
+     `postgresql://postgres.<project>:<password>@aws-1-eu-central-1.pooler.supabase.com:6543/postgres?pgbouncer=true&connection_limit=1`.
+     The session pooler (port `5432`) allows only 15 connections: builds then fail with
+     `EMAXCONNSESSION` and pages return 500. Keep port `5432` in your local `.env` for `prisma db push`.
    - `RESEND_API_KEY`
    - `RESEND_FROM_EMAIL` — a sender address verified with Resend
    - `BOOKING_EMAIL` — one or more addresses, separated by commas, that get new booking requests
