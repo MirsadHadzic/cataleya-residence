@@ -22,7 +22,7 @@ export default async function PrivacyPage({ params }: Props) {
   setRequestLocale(locale)
   const t = await getTranslations('legal')
   const format = await getFormatter()
-  const updated = t('updated', { date: format.dateTime(new Date(2026, 11, 12), { dateStyle: 'long' }) })
+  const updated = t('updated', { date: format.dateTime(new Date(2026, 11, 31), { dateStyle: 'long' }) })
   return (
     <LegalPage eyebrow={t('eyebrow')} title={t('privacyTitle')} updated={updated} notice={locale === 'en' ? undefined : t('englishOnly')}>
       <LegalSection title="Who we are">
@@ -44,7 +44,13 @@ export default async function PrivacyPage({ params }: Props) {
         <ul>
           <li>
             <strong>Booking requests:</strong> your name, email address, phone number, travel dates,
-            number of guests and your message.
+            number of guests and your message. With the request we also save the language of the page
+            and what brought you here: the name of the website (for example google.com), the first page
+            you opened and the campaign named in the link, if there was one.
+          </li>
+          <li>
+            <strong>Bookings made on other websites,</strong> such as Booking.com or Airbnb: your travel
+            dates and the details that website gives us about your booking.
           </li>
           <li>Messages you send us by email, phone, WhatsApp or Viber.</li>
           <li>
@@ -78,6 +84,10 @@ export default async function PrivacyPage({ params }: Props) {
           <li>Vercel – website hosting and anonymous performance measurement.</li>
           <li>Our database hosting provider – storage of booking requests and bookings.</li>
           <li>Resend – delivery of booking emails.</li>
+          <li>
+            Booking platforms (such as Booking.com and Airbnb) – we tell them only which dates are taken,
+            never who the guest is.
+          </li>
           <li>Metricool – website visit statistics.</li>
           <li>Umami – anonymous visit statistics without cookies.</li>
           <li>

@@ -1,133 +1,86 @@
 // components/admin/AdminShell.tsx
-// Sidebar and page frame of the admin. Rendered inside app/admin/layout.tsx.
+// Menu and page frame of the admin. Rendered inside app/admin/layout.tsx.
 'use client'
 
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
-import { Home, Building2, CalendarCheck, BookOpen, Tag, Settings, LogOut, Globe, Menu, X } from 'lucide-react'
+import {
+  BarChart3, BookOpen, Building2, CalendarCheck, Ellipsis, Globe, Home, Link2, LogOut, Settings, Tag, type LucideIcon,
+} from 'lucide-react'
 import { logoutAction } from '@/actions/auth'
+import { ToastProvider } from '@/components/admin/record/Toast'
+import type { AdminRole } from '@/lib/auth'
 
-const navItems = [
-  { icon: Home, label: 'Početna', href: '/admin' },
-  { icon: Building2, label: 'Apartmani', href: '/admin/apartments' },
-  { icon: BookOpen, label: 'Rezervacije', href: '/admin/bookings' },
-  { icon: CalendarCheck, label: 'Zahtjevi', href: '/admin/inquiries' },
-  { icon: Tag, label: 'Cijene', href: '/admin/pricing' },
-  { icon: Settings, label: 'Postavke', href: '/admin/settings' },
+interface Item {
+  href: string
+  label: string
+  icon: LucideIcon
+  /** Also for the login that only enters reservations */
+  entry?: boolean
+  /** In the bar at the bottom of a phone; the others are under "Još" */
+  bar?: boolean
+}
+
+const ITEMS: Item[] = [
+  { href: '/admin', label: 'Početna', icon: Home, entry: true, bar: true },
+  { href: '/admin/bookings', label: 'Rezervacije', icon: BookOpen, entry: true, bar: true },
+  { href: '/admin/analytics', label: 'Analitika', icon: BarChart3, bar: true },
+  { href: '/admin/channels', label: 'Kanali', icon: Link2, bar: true },
+  { href: '/admin/inquiries', label: 'Zahtjevi', icon: CalendarCheck },
+  { href: '/admin/pricing', label: 'Cijene', icon: Tag },
+  { href: '/admin/apartments', label: 'Apartmani', icon: Building2 },
+  { href: '/admin/settings', label: 'Postavke', icon: Settings },
 ]
 
-export function AdminShell({ children }: { children: React.ReactNode }) {
-  const [isMobileOpen, setIsMobileOpen] = useState(false)
+export function AdminShell({ role, children }: { role: AdminRole | null; children: React.ReactNode }) {
+  const [open, setOpen] = useState(false)
   const pathname = usePathname()
+  useEffect(() => setOpen(false), [pathname])
 
   if (pathname === '/admin/login') return <>{children}</>
 
-  const handleLinkClick = () => {
-    setIsMobileOpen(false)
-  }
-
-  const sidebarContent = (
+  const items = ITEMS.filter((item) => role === 'ADMIN' || item.entry)
+  const isCurrent = ({ href }: Item) =>
+    href === '/admin' ? pathname === '/admin' || pathname.startsWith('/admin/nights') : pathname.startsWith(href)
+  const link = (item: Item, size: number) => (
+    <Link key={item.href} href={item.href} className="adm-nav" aria-current={isCurrent(item) ? 'page' : undefined}>
+      <item.icon size={size} strokeWidth={1.6} />{item.label}
+    </Link>
+  )
+  const rest = (
     <>
-      {/* Brand */}
-      <div className="px-6 py-8 border-b border-white/10 flex justify-between items-center">
-        <div>
-          <div className="text-gold text-xs tracking-[0.2em] uppercase font-sans mb-1">Cataleya</div>
-          <div className="text-white font-serif text-xl">Administracija</div>
-        </div>
-        {/* Mobile close button */}
-        <button
-          onClick={() => setIsMobileOpen(false)}
-          className="md:hidden text-white/60 hover:text-white p-1"
-          aria-label="Zatvori meni"
-        >
-          <X size={20} />
-        </button>
-      </div>
-
-      {/* Nav */}
-      <nav className="flex-1 px-4 py-6 space-y-1 overflow-y-auto">
-        {navItems.map(({ icon: Icon, label, href }) => (
-          <Link
-            key={href}
-            href={href}
-            onClick={handleLinkClick}
-            className="flex items-center gap-3 px-4 py-3 text-white/60 hover:text-white hover:bg-white/8 transition-all duration-200 text-sm font-sans"
-          >
-            <Icon size={16} strokeWidth={1.5} />
-            {label}
-          </Link>
-        ))}
-      </nav>
-
-      {/* Footer */}
-      <div className="px-4 py-6 border-t border-white/10 space-y-1">
-        <Link
-          href="/"
-          onClick={handleLinkClick}
-          className="flex items-center gap-3 px-4 py-2.5 text-white/40 hover:text-white/70 transition-colors text-xs font-sans"
-        >
-          <Globe size={14} />
-          Pogledaj stranicu
-        </Link>
-        <form action={logoutAction}>
-          <button
-            type="submit"
-            className="w-full flex items-center gap-3 px-4 py-2.5 text-red-400/50 hover:text-red-400 hover:bg-red-500/5 transition-all duration-200 text-xs font-sans text-left cursor-pointer"
-          >
-            <LogOut size={14} />
-            Odjavi se
-          </button>
-        </form>
-      </div>
+      <Link href="/" className="adm-nav"><Globe size={20} strokeWidth={1.6} />Pogledaj stranicu</Link>
+      <form action={logoutAction}><button type="submit" className="adm-nav"><LogOut size={20} strokeWidth={1.6} />Odjavi se</button></form>
     </>
   )
 
   return (
-    <div className="min-h-screen bg-gray-50 flex">
-      {/* Desktop Sidebar */}
-      <aside className="w-64 bg-charcoal flex flex-col hidden md:flex h-screen sticky top-0">
-        {sidebarContent}
-      </aside>
-
-      {/* Mobile Drawer (overlay) */}
-      {isMobileOpen && (
-        <div className="fixed inset-0 z-50 flex md:hidden">
-          {/* Backdrop */}
-          <div
-            className="fixed inset-0 bg-black/60 backdrop-blur-sm transition-opacity duration-300"
-            onClick={() => setIsMobileOpen(false)}
-          />
-          {/* Drawer Sidebar */}
-          <aside className="relative w-64 bg-charcoal flex flex-col h-full shadow-2xl animate-slide-in">
-            {sidebarContent}
-          </aside>
-        </div>
-      )}
-
-      {/* Main content */}
-      <div className="flex-1 flex flex-col min-h-screen overflow-hidden">
-        {/* Top bar */}
-        <header className="bg-white border-b border-gray-200 px-6 py-4 flex items-center justify-between">
-          <div className="flex items-center gap-3">
-            {/* Hamburger trigger */}
-            <button
-              onClick={() => setIsMobileOpen(true)}
-              className="md:hidden p-1.5 -ml-1 text-charcoal hover:bg-gray-100 rounded transition-colors"
-              aria-label="Otvori meni"
-            >
-              <Menu size={20} strokeWidth={1.5} />
-            </button>
-            <h1 className="font-serif text-xl text-charcoal">Cataleya Residence</h1>
-          </div>
-          <span className="text-xs text-gray-400 font-sans hidden sm:inline">Administrativni panel</span>
-        </header>
-
-        {/* Page content */}
-        <main className="flex-1 overflow-y-auto p-4 sm:p-6 md:p-8">
-          {children}
-        </main>
+    <ToastProvider>
+      <div className="adm-shell">
+        <nav className="adm-side" aria-label="Glavni meni">
+          <div className="adm-brand">Cataleya<small>Administracija</small></div>
+          {items.filter((item) => item.bar).map((item) => link(item, 20))}
+          {items.some((item) => !item.bar) && <hr />}
+          {items.filter((item) => !item.bar).map((item) => link(item, 20))}
+          <div className="adm-end">{rest}</div>
+        </nav>
+        <main className="adm-main">{children}</main>
       </div>
-    </div>
+
+      <nav className="adm-bar" aria-label="Meni">
+        {items.filter((item) => item.bar).map((item) => link(item, 22))}
+        <button type="button" className="adm-nav" aria-expanded={open} onClick={() => setOpen(true)}><Ellipsis size={22} strokeWidth={1.6} />Još</button>
+      </nav>
+      {open && (
+        <>
+          <button type="button" className="adm-shade" aria-label="Zatvori meni" onClick={() => setOpen(false)} />
+          <nav className="adm-more" aria-label="Još">
+            {items.filter((item) => !item.bar).map((item) => link(item, 22))}
+            {rest}
+          </nav>
+        </>
+      )}
+    </ToastProvider>
   )
 }

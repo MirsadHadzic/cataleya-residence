@@ -8,6 +8,8 @@ import { routing } from '@/i18n/routing'
 import { revalidatePublicPages } from '@/lib/revalidate'
 import { sendBookingNotification, sendBookingRequestReceived } from '@/lib/email'
 import { checkAvailability, parseDateInput, validateStayDates } from '@/lib/availability'
+import { SITE_URL } from '@/lib/site'
+import { readVisitFields } from '@/lib/visitSource'
 
 type T = (key: string, values?: Record<string, string | number>) => string
 
@@ -127,6 +129,8 @@ export async function submitBookingInquiry(
         guests,
         message: message || null,
         status: 'PENDING',
+        locale,
+        ...readVisitFields(formData, new URL(SITE_URL).hostname),
       },
     })
 

@@ -56,6 +56,8 @@ model Apartment {
   bookings        Booking[]
   blockedDates    BlockedDate[]
   seasonPrices    SeasonPrice[]
+  channelFeeds    ChannelFeed[]
+  dayChecks       DayCheck[]
 
   @@map("apartments")
 }
@@ -73,6 +75,14 @@ model BookingInquiry {
   status      InquiryStatus @default(PENDING)
   createdAt   DateTime      @default(now())
   updatedAt   DateTime      @updatedAt
+
+  // Where the guest came from. Only the referrer's website name is kept, never a full address.
+  locale      String?       // page language the request was sent from
+  landingPath String?       // first page of the visit
+  referrer    String?       // e.g. google.com
+  utmSource   String?
+  utmMedium   String?
+  utmCampaign String?
 
   apartment   Apartment     @relation(fields: [apartmentId], references: [id], onDelete: Cascade)
 
@@ -96,8 +106,30 @@ model Booking {
   createdAt     DateTime      @default(now())
   updatedAt     DateTime      @updatedAt
 
-  apartment     Apartment     @relation(fields: [apartmentId], references: [id], onDelete: Cascade)
+  // How it was booked and where the guest found us: keys from lib/channels.ts.
+  // `channel` is empty on old rows (derived from `source`).
+  channel          String?
+  foundVia         String?
+  bookedAt         DateTime?  // when the guest booked; empty when it is not known
+  // Reservations read from a platform's calendar (iCal) or report
+  feedId           String?
+  externalUid      String?    // UID in the platform's calendar
+  externalRef      String?    // reservation number on the platform
+  syncState        String?    // why it does not count: SAME_DATES, CLOSED_BY_US (lib/calendarPlan.ts) or MISTAKE
+  missingSince     DateTime?  // gone from the platform's calendar; cancelled if it stays away
+  verifiedAt       DateTime?  // confirmed by the platform's own report
+  // For the report. Amounts are always in EUR.
+  guestCountry     String?    // two-letter country code
+  commissionAmount Float?     // exact platform commission, from its report
+  priceCurrency    String?    // currency the host typed the price in (EUR or BAM)
+  partnerShare     Boolean?   // counts towards the agreed partner percentage; empty = yes for direct bookings
+  marketing        String?    // campaign or website behind a request from the site
 
+  apartment     Apartment     @relation(fields: [apartmentId], references: [id], onDelete: Cascade)
+  feed          ChannelFeed?  @relation(fields: [feedId], references: [id], onDelete: SetNull)
+
+  @@index([apartmentId, checkIn])
+  @@index([feedId, externalUid])
   @@map("bookings")
 }
 
@@ -141,4 +173,69 @@ model SiteSettings {
   updatedAt      DateTime @updatedAt
 
   @@map("site_settings")
+}
+
+// Calendar link between one apartment and one platform (Booking.com, Airbnb...).
+model ChannelFeed {
+  id           String    @id @default(cuid())
+  apartmentId  String
+  channel      String    // key from lib/channels.ts
+  importUrl    String?   // the platform's calendar, read by the site
+  exportToken  String    @unique // secret part of the calendar address that the platform reads from the site
+  lastTriedAt  DateTime?
+  lastOkAt     DateTime?
+  lastError    String?
+  lastEvents   Int?
+  lastPulledAt DateTime? // when the platform last read our calendar
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+
+  apartment    Apartment @relation(fields: [apartmentId], references: [id], onDelete: Cascade)
+  bookings     Booking[]
+
+  @@unique([apartmentId, channel])
+  @@map("channel_feeds")
+}
+
+// Daily record: the host confirmed that the apartment was empty on this night.
+model DayCheck {
+  id          String    @id @default(cuid())
+  apartmentId String
+  night       String    // YYYY-MM-DD, the day the night starts
+  createdAt   DateTime  @default(now())
+
+  apartment   Apartment @relation(fields: [apartmentId], references: [id], onDelete: Cascade)
+
+  @@unique([apartmentId, night])
+  @@map("day_checks")
+}
+
+// Every change to a reservation or to the daily record, in plain words. Never edited or deleted.
+model AuditLog {
+  id          String   @id @default(cuid())
+  createdAt   DateTime @default(now())
+  actor       String   // ADMIN, SYNC, SITE or IMPORT
+  text        String
+  bookingId   String?
+  apartmentId String?
+
+  @@index([createdAt])
+  @@index([bookingId])
+  @@map("audit_logs")
+}
+
+// Rates and options for the report and the daily record (one row).
+model ReportSettings {
+  id             String   @id @default("main")
+  bookingRate    Float    @default(15)   // platform commission in percent, used until the exact amount is known
+  airbnbRate     Float    @default(15.5)
+  otherRate      Float    @default(15)
+  partnerName    String   @default("")
+  partnerRate    Float    @default(0)    // agreed percentage of direct bookings; 0 hides it
+  trackFrom      String   @default("2027-01-01") // first night of the daily record
+  reminderOn     Boolean  @default(false) // evening e-mail about nights and prices that are missing
+  reminderSentOn String?
+  updatedAt      DateTime @updatedAt
+
+  @@map("report_settings")
 }

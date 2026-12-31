@@ -39,7 +39,9 @@ Open http://localhost:3000 — admin panel at `/admin/login`.
    - `ADMIN_PASSWORD`
    - `SESSION_SECRET` (optional — if unset, admin sessions are signed with `ADMIN_PASSWORD`)
    - `NEXT_PUBLIC_UMAMI_WEBSITE_ID` (optional — another Umami website instead of the one in `lib/analytics.ts`)
-4. Build command: `prisma generate && next build` (or use the default `npm run build` with postinstall).
+   - `ENTRY_PASSWORD` (optional — second login, user `unos`, that sees only the daily record and reservations)
+   - `CRON_SECRET` (optional — protects the daily job in `vercel.json`; Vercel sends it by itself)
+4. Build command: the default `npm run build`. It also updates the database, see "Database updates".
 5. Initialize an empty production database once:
    ```bash
    npx prisma db push
@@ -49,6 +51,24 @@ Open http://localhost:3000 — admin panel at `/admin/login`.
    Apartment texts and facts are updated with `npm run content:apply` (see "Apartment content").
    Do not run `db:seed` against a live database; it deletes existing reservations (it refuses unless
    `SEED_ALLOW_RESET=1` is set in production).
+
+## Database updates
+
+New tables and columns for the live database are SQL files in `prisma/updates`. A production build
+runs all of them before `next build` (`scripts/apply-db-updates.mjs`). They only add things and are
+safe to run again; if one fails, the build stops and the version that is online stays online.
+After changing `prisma/schema.prisma`, add a new file there with `IF NOT EXISTS` statements
+(`tests/dbUpdates.test.ts` checks the form). On your own computer `npx prisma db push` is enough.
+
+## Tests
+
+```bash
+npm test                      # rules and calculations, no database (Node 22 or newer)
+TEST_DATABASE_URL=postgresql://postgres:postgres@localhost:5432/cataleya_test npm test
+```
+
+The second line also runs `tests/db.test.ts` on a real database. It is emptied before every test, so it
+must be a local one with "test" in its name; prepare it with `npx prisma db push`.
 
 ## Git LFS
 
@@ -113,6 +133,51 @@ For links posted elsewhere, add UTM tags so Umami shows the source, for example
 `/?utm_source=instagram&utm_medium=social&utm_campaign=bio` (Instagram bio) or
 `/?utm_source=google&utm_medium=organic&utm_campaign=gbp` (website link in the Google Business Profile).
 
+## Daily record and reservations
+
+The admin home page asks for everything that is missing: nights nobody has filled in, prices,
+double bookings and new requests. The record starts on the day set in Admin → Postavke.
+
+- **Every change goes through `lib/record.ts`**: no two guests in one night, platform data stays
+  locked, and each change leaves a line in `audit_logs`. Reservations are never deleted, only
+  cancelled (or marked as a wrong entry).
+- `channel` says how a guest booked, `foundVia` where they found us (`lib/channels.ts`). Requests from
+  the site bring both, from the referring website and the `utm_` tags of the link (`lib/visit.ts`).
+- Days are plain `YYYY-MM-DD` text in Sarajevo time (`lib/dates.ts`); a stay is `[arrival, departure)`.
+- Amounts are saved in EUR; KM uses the fixed rate (`lib/money.ts`).
+
+## Analytics
+
+Admin → Analitika counts everything from reservations with `lib/report.ts`: a night carries an equal
+part of the price of its stay, so days, months, apartments and sources add up to the same total.
+Numbers cover nights until yesterday; what is booked ahead is shown separately. Commission is exact
+when it comes from a platform's report, otherwise from the rates in Postavke. There, a percentage of
+direct bookings for a partner can be set too; it is off by default. "Šta dalje" is `lib/advice.ts`.
+
+## Booking platforms
+
+Admin → Kanali connects an apartment with a platform through two calendar links (iCal):
+
+1. **Their link → our site.** Reservations come in by themselves (`lib/calendarSync.ts`; what an event
+   means is decided in `lib/calendarPlan.ts`).
+2. **Our link → the platform.** `/icalendar/<secret>.ics` holds the taken dates of that apartment,
+   without guest data and without the platform's own reservations.
+
+Calendars are read when somebody opens an apartment page or the admin (at most once in ten minutes),
+before a reservation is saved or confirmed, and once a day by the cron job in `vercel.json`. To read
+them on a fixed schedule, any outside scheduler can call `POST /api/calendar/sync`.
+
+Calendars carry only dates. Prices, commission and countries come from the platform's own report
+(Booking.com: Reservations → Download, or Finance → Reservation statements; Airbnb: Earnings CSV),
+which can be imported on the same page as often as you like.
+
+Good to know:
+
+- Booking.com writes the same text for a reservation and for a closed date. When its calendar shows the
+  exact dates of one of our own guests, the host is asked who closed them.
+- Platforms read our link only every few hours, so two guests can still book the same night. The admin
+  and an email then say so at once. A certified channel manager would close that gap.
+
 ## Booking emails
 
 Emails are sent with [Resend](https://resend.com) from `bookings@cataleyresidence-sarajevo.com`
@@ -131,9 +196,8 @@ is saved or sent. Admin → Postavke has a button that sends a test email and sh
 ## To do
 
 - [ ] **Emails in the guest's language.** Guest emails are English only, while the site has five
-  languages. Save the page language with the request (a new `locale` column on `BookingInquiry`;
-  the form already sends `locale`), and translate the four guest emails into bs, de, tr and ar
-  (Arabic right to left). Host emails stay as they are.
+  languages. The page language is saved with the request (`BookingInquiry.locale`); translate the
+  four guest emails into bs, de, tr and ar (Arabic right to left). Host emails stay as they are.
 - [ ] **Automatic confirmation.** Today a host confirms every request in the admin. Option: confirm
   the request automatically when the dates are free (with the same availability check as the admin
   "Potvrdi" button), send the guest the confirmation, and tell the hosts. Decide first: for which

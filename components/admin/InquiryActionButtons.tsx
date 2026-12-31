@@ -91,7 +91,6 @@ export function InquiryActionButtons({ inquiryId, currentStatus, apartmentName, 
       )}
 
       <DeleteEntryButton
-        kind="inquiry"
         id={inquiryId}
         guestName={guestName}
         note={currentStatus === 'CONFIRMED' ? 'Rezervacija napravljena iz ovog zahtjeva ostaje u Rezervacijama.' : undefined}

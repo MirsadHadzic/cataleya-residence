@@ -6,13 +6,10 @@ import { revalidatePath } from 'next/cache'
 import { revalidatePublicPages } from '@/lib/revalidate'
 import { verifyAdminSession } from '@/lib/auth'
 import { sendBookingConfirmation, sendBookingDeclined } from '@/lib/email'
+import { runCalendarSync } from '@/lib/calendarJob'
+import { RecordError, confirmRequest } from '@/lib/record'
 import { SITE_URL } from '@/lib/site'
-import {
-  checkAvailability,
-  nightsBetween,
-  parseDateInput,
-  resolvePrice,
-} from '@/lib/availability'
+import { parseDateInput, resolvePrice } from '@/lib/availability'
 
 export async function updateInquiryStatus(
   id: string,
@@ -75,68 +72,24 @@ export async function convertInquiryToBooking(inquiryId: string): Promise<{ ok: 
 
   const inq = await prisma.bookingInquiry.findUnique({
     where: { id: inquiryId },
-    include: { apartment: { select: { name: true, pricePerNight: true, maxGuests: true } } },
+    include: { apartment: { select: { name: true, pricePerNight: true } } },
   })
-
   if (!inq) return { ok: false, message: 'Zahtjev nije pronađen.' }
-  if (inq.status === 'CONFIRMED') return { ok: false, message: 'Ovaj zahtjev je već potvrđen.' }
-  if (inq.status === 'CANCELLED') return { ok: false, message: 'Otkazani zahtjev se ne može potvrditi.' }
 
   const checkIn = parseDateInput(inq.checkIn)
   const checkOut = parseDateInput(inq.checkOut)
-  const nights = nightsBetween(checkIn, checkOut)
-  const { pricePerNight: ppn } = await resolvePrice(inq.apartmentId, checkIn, inq.apartment.pricePerNight)
-  const total = nights * ppn
+  const { pricePerNight } = await resolvePrice(inq.apartmentId, checkIn, inq.apartment.pricePerNight)
 
-  const bookingData = {
-    apartmentId: inq.apartmentId,
-    checkIn,
-    checkOut,
-    guests: inq.guests,
-    status: 'CONFIRMED' as const,
-    source: 'WEBSITE' as const,
-    guestName: inq.name,
-    guestEmail: inq.email,
-    guestPhone: inq.phone,
-    pricePerNight: ppn,
-    totalPrice: total,
-    notes: `Pretvoreno iz zahtjeva #${inq.id.slice(-8)}`,
-  }
-
-  // Reuse a matching legacy pending booking without touching another guest's request.
-  const existingPending = await prisma.booking.findFirst({
-    where: {
-      apartmentId: inq.apartmentId,
-      status: 'PENDING',
-      checkIn,
-      checkOut,
-      guestEmail: inq.email,
-    },
-    orderBy: { createdAt: 'desc' },
-  })
-
-  // Only confirmed stays block conversion — pending inquiries from other guests do not
-  const avail = await checkAvailability(inq.apartmentId, checkIn, checkOut, {
-    includePending: false,
-  })
-
-  if (!avail.available) {
-    const reason = avail.reason === 'These dates are blocked.'
-      ? 'Odabrani datumi su blokirani.'
-      : 'Datumi su već rezervisani.'
-    return { ok: false, message: `${reason} Nije moguće potvrditi zahtjev.` }
+  // A guest may have booked the same nights on a platform a minute ago.
+  await runCalendarSync({ olderThanMinutes: 2 }).catch((error) => console.error('[calendar]', error))
+  try {
+    await confirmRequest(inquiryId, pricePerNight)
+  } catch (error) {
+    if (error instanceof RecordError) return { ok: false, message: error.message }
+    throw error
   }
 
   const settings = await prisma.siteSettings.findFirst({ select: { bookingEmail: true } })
-  await prisma.$transaction(async (tx) => {
-    if (existingPending) {
-      await tx.booking.update({ where: { id: existingPending.id }, data: bookingData })
-    } else {
-      await tx.booking.create({ data: bookingData })
-    }
-    await tx.bookingInquiry.update({ where: { id: inquiryId }, data: { status: 'CONFIRMED' } })
-  })
-
   const emailResult = await sendBookingConfirmation({
     apartmentName: inq.apartment.name,
     checkIn,
@@ -148,10 +101,7 @@ export async function convertInquiryToBooking(inquiryId: string): Promise<{ ok: 
     message: inq.message,
   }, settings?.bookingEmail || process.env.BOOKING_EMAIL)
 
-  revalidatePath('/admin/inquiries')
-  revalidatePath('/admin/bookings')
-  revalidatePath('/admin')
-  revalidatePublicPages()
+  revalidatePath('/admin', 'layout')
   // The public calendar on the apartment page must show the new booking.
   revalidatePublicPages()
   return {
