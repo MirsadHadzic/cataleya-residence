@@ -224,6 +224,15 @@ model AuditLog {
   @@map("audit_logs")
 }
 
+// Password of the settlement page (one row), see lib/partnerAccess.ts.
+model PartnerAccess {
+  id           String   @id @default("main")
+  passwordHash String
+  createdAt    DateTime @default(now())
+
+  @@map("partner_access")
+}
+
 // Rates and options for the report and the daily record (one row).
 model ReportSettings {
   id             String   @id @default("main")

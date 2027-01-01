@@ -96,7 +96,7 @@ export async function saveImport(request: ImportRequest, actor: Actor = 'IMPORT'
 
     for (const step of result.plan.steps) {
       const { row } = step
-      const price = row.total === null ? 'bez cijene' : `${formatMoney(cents(row.total))}${row.commission === null ? '' : `, provizija ${formatMoney(cents(row.commission))}`}`
+      const price = row.total === null ? 'bez cijene' : formatMoney(cents(row.total))
       if (step.type === 'FILL') {
         const before = await tx.booking.findUniqueOrThrow({ where: { id: step.stayId } })
         const data: Prisma.BookingUncheckedUpdateInput = { ...fieldsOf(row, before.verifiedAt ?? now), missingSince: null }

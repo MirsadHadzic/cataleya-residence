@@ -2,6 +2,7 @@
 // Periods of the analytics page: what was chosen, what has already happened, what is still ahead
 // and what it is compared with. Pure logic, no database.
 import type { AdminData } from '@/lib/adminData'
+import type { Filter } from '@/components/admin/record/Filters'
 import { addDays, addMonths, isDayKey, isMonthKey, monthName, monthRange, nightsOf } from '@/lib/dates'
 import type { Range } from '@/lib/ledger'
 import { buildReport, type Report } from '@/lib/report'
@@ -24,6 +25,21 @@ export function readPeriod(query: { period?: string; from?: string; to?: string 
   }
   const year = /^20\d\d$/.test(period) ? period : today.slice(0, 4)
   return { kind: 'year', year, name: `u ${year}.`, from: `${year}-01-01`, to: `${Number(year) + 1}-01-01` }
+}
+
+/** The selects "Period" and "Apartman" of a page with numbers. */
+export function reportFilters(data: AdminData, period: Period, apartmentId?: string): Filter[] {
+  const thisYear = Number(data.today.slice(0, 4))
+  const years = data.stays.map((stay) => Number(stay.from.slice(0, 4)))
+  const [first, last] = [Math.min(thisYear, ...years.slice(0, 1)), Math.max(thisYear, ...years.slice(-1))]
+  const options = Array.from({ length: Math.min(20, last - first + 1) }, (_, i) => String(last - i)).flatMap((year): [string, string][] => [
+    [year, `Cijela ${year}.`], ...(year === period.year ? monthsOf(year).map((m): [string, string] => [m, monthName(m)]) : []),
+  ])
+  const chosen = period.kind === 'custom' ? 'custom' : period.kind === 'month' ? period.from.slice(0, 7) : period.year
+  return [
+    { name: 'period', label: 'Period', value: options.some(([key]) => key === chosen) || chosen === 'custom' ? chosen : period.year, options: [...options, ['custom', 'Izaberi datume']] },
+    { name: 'apartment', label: 'Apartman', value: apartmentId ?? '', options: [['', 'Svi apartmani'], ...data.apartments.map((a): [string, string] => [a.id, a.name])] },
+  ]
 }
 
 export function reportOf(data: AdminData, range: Range, apartmentId?: string): Report {

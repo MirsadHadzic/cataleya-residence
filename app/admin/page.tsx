@@ -1,5 +1,6 @@
 // app/admin/page.tsx
-// Home of the admin: what has to be filled in, today's guests and the daily record.
+// Home of the admin: what has to be filled in, today's guests, the daily record, and for the
+// owner the numbers of the month: earnings, prices and where the guests come from.
 export const dynamic = 'force-dynamic'
 
 import Link from 'next/link'
@@ -8,20 +9,22 @@ import { EmailHealth } from '@/components/admin/EmailHealth'
 import { CalendarRefresh, MarkEmptyButton, PriceForm, QuestionButtons } from '@/components/admin/record/Buttons'
 import { plural } from '@/components/admin/record/format'
 import { Ledger, Legend, MonthSteps } from '@/components/admin/record/Ledger'
+import { Numbers, Origins, homePeriod } from '@/components/admin/record/Overview'
 import { findTasks, loadAdminData, type AdminData, type AdminStay } from '@/lib/adminData'
-import { verifyStaffSession } from '@/lib/auth'
+import { isOwner, verifyStaffSession } from '@/lib/auth'
 import { MAX_AGE_MINUTES } from '@/lib/calendarSync'
 import { getChannel } from '@/lib/channels'
 import { countNights, dayGenitive, dayTitle, isMonthKey, monthOf, nightsOf, nightsText, shortDay, stayText } from '@/lib/dates'
 import { prisma } from '@/lib/prisma'
 
-export default async function AdminHomePage({ searchParams }: { searchParams: Promise<{ month?: string }> }) {
-  const [{ role }, { month: asked }, data, requests] = await Promise.all([
+export default async function AdminHomePage({ searchParams }: { searchParams: Promise<{ month?: string; view?: string }> }) {
+  const [{ role }, { month: asked, view }, data, requests] = await Promise.all([
     verifyStaffSession(), searchParams, loadAdminData(), prisma.bookingInquiry.count({ where: { status: 'PENDING' } }),
   ])
-  const owner = role === 'ADMIN'
+  const owner = isOwner(role)
   const { overlaps, questions, gaps, withoutPrice, brokenFeeds } = findTasks(data)
   const month = isMonthKey(asked) ? asked : monthOf(data.today)
+  const period = homePeriod(data, month, view === 'year')
   const name = (id: string) => data.apartments.find((a) => a.id === id)?.name ?? ''
   const label = (stay: { channel: string }) => getChannel(stay.channel).label
   const openNights = gaps.reduce((sum, gap) => sum + nightsOf(gap.from, gap.to), 0)
@@ -129,6 +132,8 @@ export default async function AdminHomePage({ searchParams }: { searchParams: Pr
           {data.apartments.map((apartment) => <TodayCard key={apartment.id} data={data} apartment={apartment} label={label} />)}
         </section>
 
+        {owner && <Numbers data={data} month={month} period={period} />}
+
         <section className="card flush" id="evidencija">
           <div className="head tight">
             <h2>Evidencija po danima</h2>
@@ -137,6 +142,8 @@ export default async function AdminHomePage({ searchParams }: { searchParams: Pr
           <Ledger data={data} month={month} />
           <Legend><span><Lock />upisano automatski, zaključano</span></Legend>
         </section>
+
+        {owner && <Origins data={data} period={period} />}
       </div>
     </div>
   )

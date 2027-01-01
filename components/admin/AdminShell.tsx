@@ -6,7 +6,7 @@ import { useEffect, useState } from 'react'
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import {
-  BarChart3, BookOpen, Building2, CalendarCheck, Ellipsis, Globe, Home, Link2, LogOut, Settings, Tag, type LucideIcon,
+  BarChart3, BookOpen, Building2, CalendarCheck, Ellipsis, Globe, Home, Link2, Lock, LogOut, Settings, Tag, type LucideIcon,
 } from 'lucide-react'
 import { logoutAction } from '@/actions/auth'
 import { ToastProvider } from '@/components/admin/record/Toast'
@@ -18,6 +18,8 @@ interface Item {
   icon: LucideIcon
   /** Also for the login that only enters reservations */
   entry?: boolean
+  /** Only for the partner's login */
+  partner?: boolean
   /** In the bar at the bottom of a phone; the others are under "Još" */
   bar?: boolean
 }
@@ -31,6 +33,7 @@ const ITEMS: Item[] = [
   { href: '/admin/pricing', label: 'Cijene', icon: Tag },
   { href: '/admin/apartments', label: 'Apartmani', icon: Building2 },
   { href: '/admin/settings', label: 'Postavke', icon: Settings },
+  { href: '/admin/settlement', label: 'Obračun', icon: Lock, partner: true },
 ]
 
 export function AdminShell({ role, children }: { role: AdminRole | null; children: React.ReactNode }) {
@@ -40,7 +43,7 @@ export function AdminShell({ role, children }: { role: AdminRole | null; childre
 
   if (pathname === '/admin/login') return <>{children}</>
 
-  const items = ITEMS.filter((item) => role === 'ADMIN' || item.entry)
+  const items = ITEMS.filter((item) => role === 'PARTNER' || (role === 'ADMIN' ? !item.partner : item.entry))
   const isCurrent = ({ href }: Item) =>
     href === '/admin' ? pathname === '/admin' || pathname.startsWith('/admin/nights') : pathname.startsWith(href)
   const link = (item: Item, size: number) => (

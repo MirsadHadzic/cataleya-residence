@@ -58,7 +58,7 @@ export default async function ChannelsPage() {
         <div className="two">
           <section className="card">
             <h2>Izvještaj s platforme</h2>
-            <p className="para">Kalendar donosi samo datume. Jednom mjesečno ubacite izvještaj, pa se cijene, provizija i država gosta popune same. Isti fajl možete ubaciti više puta.</p>
+            <p className="para">Kalendar donosi samo datume. Jednom mjesečno ubacite izvještaj, pa se cijene i država gosta popune same. Isti fajl možete ubaciti više puta.</p>
             <ReportUpload apartments={data.apartments.map(({ id, name }) => ({ id, name }))} />
           </section>
           <section className="card">

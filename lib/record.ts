@@ -13,8 +13,8 @@ import { formatMoney, isCurrency, toEur } from '@/lib/money'
 import { prisma } from '@/lib/prisma'
 import { sourceOfRequest } from '@/lib/visitSource'
 
-/** ADMIN: owner's login. ENTRY: login for daily entry. The rest is done by the site itself. */
-export type Actor = 'ADMIN' | 'ENTRY' | 'SITE' | 'SYNC' | 'IMPORT'
+/** PARTNER, ADMIN and ENTRY are the logins (lib/auth.ts). The rest is done by the site itself. */
+export type Actor = 'PARTNER' | 'ADMIN' | 'ENTRY' | 'SITE' | 'SYNC' | 'IMPORT'
 export type Tx = Prisma.TransactionClient
 
 /** A rule was broken. The message is in Bosnian and meant for the host. */
@@ -39,6 +39,22 @@ export async function writeHistory(
   tx: Tx, actor: Actor, text: string, ids: { bookingId?: string; apartmentId?: string } = {}
 ) {
   await tx.auditLog.create({ data: { actor, text, ...ids } })
+}
+
+/**
+ * Lines about commissions and the agreed percentage start with this word, and only the settlement
+ * page shows them. The other texts are from lines written before that page was separate.
+ */
+const SETTLEMENT_LINE = 'Obračun: '
+const IS_SETTLEMENT_LINE: Prisma.AuditLogWhereInput = {
+  OR: [{ text: { startsWith: SETTLEMENT_LINE } }, ...['dogovoreni dio', 'ime partnera', 'provizija'].map((word) => ({ text: { contains: word } }))],
+}
+
+/** Newest first. `settlement`: only the lines about commissions and the agreed percentage. */
+export function readHistory({ take, bookingId, settlement = false }: { take: number; bookingId?: string; settlement?: boolean }) {
+  return prisma.auditLog.findMany({
+    where: { bookingId, ...(settlement ? IS_SETTLEMENT_LINE : { NOT: IS_SETTLEMENT_LINE }) }, orderBy: { createdAt: 'desc' }, take,
+  })
 }
 
 /** "Telefon, Cataleya 1, 5. do 8. januara 2027." */
@@ -273,13 +289,15 @@ export async function changeStay(id: string, changes: StayChanges, actor: Actor)
       data.guests = changes.guests
     }
     if (changes.partnerShare !== undefined && changes.partnerShare !== (booking.partnerShare ?? true)) {
-      note('ulazi u dogovoreni dio', (booking.partnerShare ?? true) ? 'da' : 'ne', changes.partnerShare ? 'da' : 'ne')
       data.partnerShare = changes.partnerShare
     }
-    if (lines.length === 0) return booking
+    if (lines.length === 0 && data.partnerShare === undefined) return booking
 
     const saved = await tx.booking.update({ where: { id }, data })
-    await writeHistory(tx, actor, `Promijenjeno: ${describeStay(booking, booking.apartment.name)} ${lines.join('; ')}.`, { bookingId: id, apartmentId: booking.apartmentId })
+    const ids = { bookingId: id, apartmentId: booking.apartmentId }
+    const what = describeStay(booking, booking.apartment.name)
+    if (lines.length > 0) await writeHistory(tx, actor, `Promijenjeno: ${what} ${lines.join('; ')}.`, ids)
+    if (data.partnerShare !== undefined) await writeHistory(tx, actor, `${SETTLEMENT_LINE}${what} ${data.partnerShare ? 'Ulazi' : 'Ne ulazi'} u dogovoreni dio.`, ids)
     return saved
   })
 }
@@ -390,6 +408,8 @@ const SETTING_LABELS = {
   bookingRate: 'provizija Bookinga (%)', airbnbRate: 'provizija Airbnba (%)', otherRate: 'provizija ostalih platformi (%)',
   partnerName: 'ime partnera', partnerRate: 'dogovoreni dio (%)', trackFrom: 'početak evidencije', reminderOn: 'podsjetnik mailom',
 } as const
+/** Changed and shown only on the settlement page */
+const SETTLEMENT_SETTINGS: string[] = ['bookingRate', 'airbnbRate', 'otherRate', 'partnerName', 'partnerRate'] satisfies (keyof typeof SETTING_LABELS)[]
 export type ReportSettingsInput = Partial<Pick<ReportSettings, keyof typeof SETTING_LABELS>>
 
 /** Rates decide how much money goes to whom, so every change of them is in the history too. */
@@ -407,7 +427,11 @@ export async function saveReportSettings(input: ReportSettingsInput, actor: Acto
     const saved = await tx.reportSettings.update({ where: { id: 'main' }, data: Object.fromEntries(keys.map((key) => [key, input[key]])) })
     const show = (value: string | number | boolean) =>
       typeof value === 'boolean' ? (value ? 'da' : 'ne') : typeof value === 'number' ? String(value).replace('.', ',') : value || 'prazno'
-    await writeHistory(tx, actor, `Postavke: ${keys.map((key) => `${SETTING_LABELS[key]} ${show(before[key])} → ${show(saved[key])}`).join('; ')}.`)
+    for (const [start, own] of [
+      ['Postavke: ', keys.filter((key) => !SETTLEMENT_SETTINGS.includes(key))], [SETTLEMENT_LINE, keys.filter((key) => SETTLEMENT_SETTINGS.includes(key))],
+    ] as const) {
+      if (own.length > 0) await writeHistory(tx, actor, `${start}${own.map((key) => `${SETTING_LABELS[key]} ${show(before[key])} → ${show(saved[key])}`).join('; ')}.`)
+    }
     return saved
   })
 }

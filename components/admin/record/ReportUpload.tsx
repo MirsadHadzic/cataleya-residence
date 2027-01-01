@@ -102,7 +102,7 @@ export function ReportUpload({ apartments }: { apartments: { id: string; name: s
                   {list.map(({ row }) => (
                     <li key={`${row.reference} ${row.from} ${row.property}`}>
                       {stayTextWithYear(row.from, row.to)}{row.property && `, ${row.property}`}{row.guest && `, ${row.guest}`}
-                      {row.total !== null && type !== 'CANCEL' && <>, <b>{money(row.total)}</b>{row.commission !== null && `, provizija ${money(row.commission)}`}</>}
+                      {row.total !== null && type !== 'CANCEL' && <>, <b>{money(row.total)}</b></>}
                     </li>
                   ))}
                 </ul>

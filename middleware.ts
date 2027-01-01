@@ -2,20 +2,13 @@
 import { NextResponse } from 'next/server'
 import type { NextRequest } from 'next/server'
 import createIntlMiddleware from 'next-intl/middleware'
-import { entryCanOpen, getSessionSecret, verifyToken } from './lib/auth'
+import { canOpen, readSession } from './lib/session'
 import { routing } from './i18n/routing'
 
 // Public pages: picks the language from the URL (or the browser on the first visit).
 const intlMiddleware = createIntlMiddleware(routing)
 
-async function readRole(request: NextRequest): Promise<'ADMIN' | 'ENTRY' | null> {
-  const token = request.cookies.get('admin_session')?.value
-  const secret = getSessionSecret()
-  if (!token || !secret) return null
-  const session = await verifyToken(token, secret)
-  if (!session || !session.expires || session.expires <= Date.now()) return null
-  return session.role === 'ENTRY' ? 'ENTRY' : 'ADMIN'
-}
+const readRole = (request: NextRequest) => readSession(request.cookies.get('admin_session')?.value)
 
 export async function middleware(request: NextRequest) {
   const { pathname } = request.nextUrl
@@ -41,7 +34,7 @@ export async function middleware(request: NextRequest) {
     return response
   }
   // The entry login sees only the daily record and reservations.
-  if (role === 'ENTRY' && !entryCanOpen(pathname)) {
+  if (!canOpen(role, pathname)) {
     return NextResponse.redirect(new URL('/admin', request.url))
   }
 

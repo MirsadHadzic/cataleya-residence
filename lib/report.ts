@@ -56,24 +56,30 @@ export interface Totals {
   revenue: number
 }
 
-export interface SourceRow extends Totals {
+/** The same guests, counted by where they come from */
+export interface OriginRow extends Totals {
+  /** Average number of nights of the stays that start in this period; 0 when none does */
+  averageStay: number
+  /** Average price of a night; 0 while no price is known */
+  nightPrice: number
+}
+
+export interface SourceRow extends OriginRow {
   channel: string
   commission: number
   /** Share of the revenue, 0..1 */
   share: number
   /** What one night leaves after the commission */
   netPerNight: number
-  averageStay: number
   cancelled: number
 }
 
-export interface CountryRow extends Totals {
+export interface CountryRow extends OriginRow {
   country: string
-  averageStay: number
   leadDays: number | null
 }
 
-export interface FoundRow extends Totals {
+export interface FoundRow extends OriginRow {
   /** null: nobody has entered it */
   foundVia: string | null
 }
@@ -119,6 +125,8 @@ export interface Report extends Totals {
   diverted: Totals
   /** Average number of nights of a stay */
   averageStay: number
+  /** Average price of a whole stay, only for stays with a known price */
+  stayPrice: number
   /** Half of the guests book at least this many days before arrival */
   leadDays: number | null
   cancelled: number
@@ -177,6 +185,14 @@ function add(row: Totals, nights: number, revenue: number) {
   row.revenue += revenue
 }
 
+/** A row while it is being counted */
+type Counted<Row> = Row & { priced: number; lengths: number[] }
+const nothing = () => ({ stays: 0, nights: 0, revenue: 0, averageStay: 0, nightPrice: 0, priced: 0, lengths: [] as number[] })
+
+function finish<Row extends OriginRow>({ priced, lengths, ...row }: Counted<Row>) {
+  return { ...row, averageStay: average(lengths), nightPrice: priced ? row.revenue / priced : 0 }
+}
+
 /** Commission rate of a source in percent; direct sources have none. */
 export function rateFor(channel: string, rates: ReportRates): number {
   const { kind, group } = getChannel(channel)
@@ -216,12 +232,13 @@ export function buildReport(input: ReportInput): Report {
     byGroup: { DIRECT: 0, BOOKING: 0, AIRBNB: 0, OTHER: 0 } as Record<ChannelGroup, number>,
     missingPrice: [] as string[],
   }
-  const sources = new Map<string, SourceRow & { priced: number; lengths: number[] }>()
-  const countries = new Map<string, CountryRow & { lengths: number[]; leads: number[] }>()
-  const found = new Map<string | null, FoundRow>()
+  const sources = new Map<string, Counted<SourceRow>>()
+  const countries = new Map<string, Counted<CountryRow> & { leads: number[] }>()
+  const found = new Map<string | null, Counted<FoundRow>>()
   const weekdays = [1, 2, 3, 4, 5, 6, 7].map((weekday) => ({ weekday, nights: 0, available: 0, priced: 0, revenue: 0 }))
   const lengths: number[] = []
   const leads: number[] = []
+  const prices: number[] = []
   const taken = new Set<string>()
   let pricedNights = 0
 
@@ -253,30 +270,27 @@ export function buildReport(input: ReportInput): Report {
       if (channel.kind === 'PLATFORM' && stay.commission === null) report.commissionEstimated = true
     }
 
-    const source = rowOf(sources, channel.key, () => ({
-      channel: channel.key, stays: 0, nights: 0, revenue: 0, commission: 0, share: 0, netPerNight: 0,
-      averageStay: 0, cancelled: 0, priced: 0, lengths: [],
-    }))
-    add(source, nights.length, revenue)
+    const source = rowOf(sources, channel.key, () => ({ ...nothing(), channel: channel.key, commission: 0, share: 0, netPerNight: 0, cancelled: 0 }))
     source.commission += commission
-    if (stay.total !== null) source.priced += nights.length
-
-    const country = stay.country && rowOf(countries, stay.country, () => ({
-      country: stay.country!, stays: 0, nights: 0, revenue: 0, averageStay: 0, leadDays: null, lengths: [], leads: [],
-    }))
-    if (country) add(country, nights.length, revenue)
+    const country = stay.country ? rowOf(countries, stay.country, () => ({ ...nothing(), country: stay.country!, leadDays: null, leads: [] })) : null
+    const origins: Counted<OriginRow>[] = [source, ...(country ? [country] : [])]
 
     if (channel.kind === 'DIRECT') {
       report.directRevenue += revenue
       if (countsForPartner(stay)) report.partnerBase += revenue
-      add(rowOf(found, stay.foundVia, () => ({ foundVia: stay.foundVia, stays: 0, nights: 0, revenue: 0 })), nights.length, revenue)
+      origins.push(rowOf(found, stay.foundVia, () => ({ ...nothing(), foundVia: stay.foundVia })))
       if (stay.foundVia === 'BOOKING' || stay.foundVia === 'AIRBNB') add(report.diverted, nights.length, revenue)
+    }
+
+    for (const row of origins) {
+      add(row, nights.length, revenue)
+      if (stay.total !== null) row.priced += nights.length
+      if (arrives(stay)) row.lengths.push(length)
     }
 
     if (arrives(stay)) {
       lengths.push(length)
-      source.lengths.push(length)
-      if (country) country.lengths.push(length)
+      if (stay.total !== null) prices.push(stay.total)
       if (stay.bookedOn && stay.bookedOn <= stay.from) {
         const lead = nightsOf(stay.bookedOn, stay.from)
         leads.push(lead)
@@ -316,6 +330,7 @@ export function buildReport(input: ReportInput): Report {
     directShare: report.revenue ? report.directRevenue / report.revenue : 0,
     partnerAmount,
     averageStay: average(lengths),
+    stayPrice: average(prices),
     leadDays: median(leads),
     cancelled: cancelled.length,
     cancelledShare: cancelled.length ? cancelled.length / (cancelled.length + lengths.length) : 0,
@@ -324,16 +339,15 @@ export function buildReport(input: ReportInput): Report {
       weekday, nights, available: free, occupancy: free ? nights / free : 0, nightPrice: priced ? revenue / priced : 0,
     })),
     bySource: [...sources.values()]
-      .map(({ priced, lengths: own, ...row }) => ({
-        ...row,
+      .map((row) => ({
+        ...finish<SourceRow>(row),
         share: report.revenue ? row.revenue / report.revenue : 0,
-        netPerNight: priced ? (row.revenue - row.commission) / priced : 0,
-        averageStay: average(own),
+        netPerNight: row.priced ? (row.revenue - row.commission) / row.priced : 0,
       }))
       .sort((a, b) => b.revenue - a.revenue || b.nights - a.nights),
-    byFound: [...found.values()].sort((a, b) => b.revenue - a.revenue || b.nights - a.nights),
+    byFound: [...found.values()].map((row) => finish<FoundRow>(row)).sort((a, b) => b.revenue - a.revenue || b.nights - a.nights),
     byCountry: [...countries.values()]
-      .map(({ lengths: own, leads: early, ...row }) => ({ ...row, averageStay: average(own), leadDays: median(early) }))
+      .map(({ leads: early, ...row }) => ({ ...finish<CountryRow>(row), leadDays: median(early) }))
       .sort((a, b) => b.nights - a.nights || b.revenue - a.revenue),
     stayLengths: sortIntoBuckets(STAY_BUCKETS, lengths),
     leadTimes: sortIntoBuckets(LEAD_BUCKETS, leads),
