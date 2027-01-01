@@ -5,9 +5,11 @@ import { prisma } from '@/lib/prisma'
 import { SettingsForm } from '@/components/admin/SettingsForm'
 import { EmailHealth } from '@/components/admin/EmailHealth'
 import { AnalyticsSettings } from '@/components/admin/AnalyticsSettings'
+import { RatesForm } from '@/components/admin/record/RatesForm'
+import { getReportSettings } from '@/lib/record'
 
 export default async function AdminSettingsPage() {
-  const settings = await prisma.siteSettings.findFirst()
+  const [settings, rates] = await Promise.all([prisma.siteSettings.findFirst(), getReportSettings()])
 
   const defaults = {
     siteName: settings?.siteName ?? 'Cataleya Residence',
@@ -25,6 +27,18 @@ export default async function AdminSettingsPage() {
         <h2 className="font-serif text-2xl text-charcoal mb-1">Postavke</h2>
         <p className="text-gray-500 text-sm font-sans font-light">Opće postavke stranice.</p>
       </div>
+      <section className="adm" id="evidencija">
+        <div className="card">
+          <h2>Evidencija i obračun</h2>
+          <RatesForm
+            key={rates.updatedAt.toISOString()}
+            rates={{
+              bookingRate: rates.bookingRate, airbnbRate: rates.airbnbRate, otherRate: rates.otherRate, partnerName: rates.partnerName,
+              partnerRate: rates.partnerRate, trackFrom: rates.trackFrom, reminderOn: rates.reminderOn,
+            }}
+          />
+        </div>
+      </section>
       <EmailHealth showWhenOk />
       <AnalyticsSettings />
       <SettingsForm defaults={defaults} />

@@ -1,5 +1,7 @@
 // app/admin/inquiries/page.tsx
 export const dynamic = 'force-dynamic'
+// Saving first looks at the calendars of the platforms, which can take a while.
+export const maxDuration = 60
 
 import { prisma } from '@/lib/prisma'
 import { InquiryActionButtons } from '@/components/admin/InquiryActionButtons'

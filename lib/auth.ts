@@ -78,7 +78,16 @@ export async function verifyToken(token: string, secret: string): Promise<any | 
   }
 }
 
-export async function verifyAdminSession(): Promise<any> {
+/** ADMIN: the owner. ENTRY: only the daily record and reservations (optional second login). */
+export type AdminRole = 'ADMIN' | 'ENTRY'
+
+/** Pages that the entry login can open; everything else belongs to the owner. */
+export function entryCanOpen(pathname: string): boolean {
+  return pathname === '/admin' || /^\/admin\/(bookings|nights)(\/|$)/.test(pathname)
+}
+
+/** Any signed-in person. Sessions from before the second login existed belong to the owner. */
+export async function verifyStaffSession(): Promise<{ role: AdminRole }> {
   const cookieStore = await cookies()
   const token = cookieStore.get('admin_session')?.value
   if (!token) {
@@ -92,5 +101,21 @@ export async function verifyAdminSession(): Promise<any> {
   if (!session || !session.expires || session.expires < Date.now()) {
     throw new Error('Unauthorized: Invalid or expired session')
   }
+  return { role: session.role === 'ENTRY' ? 'ENTRY' : 'ADMIN' }
+}
+
+/** Role of the signed-in person, or null on the login page. */
+export async function getRole(): Promise<AdminRole | null> {
+  try {
+    return (await verifyStaffSession()).role
+  } catch {
+    return null
+  }
+}
+
+/** Only the owner: prices, apartments, settings, platforms, analytics, deleting. */
+export async function verifyAdminSession(): Promise<{ role: AdminRole }> {
+  const session = await verifyStaffSession()
+  if (session.role !== 'ADMIN') throw new Error('Unauthorized: Only the owner can do this')
   return session
 }

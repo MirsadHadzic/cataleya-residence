@@ -9,6 +9,7 @@ import { CheckCircle, AlertCircle, Loader2, MessageCircle, Phone } from 'lucide-
 import { getWhatsAppUrl } from '@/lib/utils'
 import { CONTACT } from '@/lib/site'
 import { EVENTS, trackEvent } from '@/lib/analytics'
+import { currentVisit } from '@/lib/visit'
 
 // --- Props -------------------------------------------------------------------
 
@@ -223,6 +224,8 @@ export function BookingInquiryForm({
       <form
         action={(formData) => {
           setSubmitted({ checkIn, checkOut, guests })
+          // Which website or campaign brought the guest, so the hosts know what works.
+          for (const [name, value] of Object.entries(currentVisit())) formData.set(name, value)
           formAction(formData)
         }}
         onFocus={markStarted}

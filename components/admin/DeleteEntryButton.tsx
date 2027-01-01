@@ -1,15 +1,14 @@
 // components/admin/DeleteEntryButton.tsx
-// "Obriši" for a booking or a booking request, confirmed with a second click
+// "Obriši" for a booking request, confirmed with a second click. Reservations are never
+// deleted: they are cancelled on their own page and stay in the history.
 // (no browser pop-up). The question disappears after a few seconds.
 'use client'
 
 import { useEffect, useState, useTransition } from 'react'
 import { Loader2, Trash2 } from 'lucide-react'
-import { deleteBooking } from '@/actions/adminBooking'
 import { deleteInquiry } from '@/actions/inquiries'
 
 interface Props {
-  kind: 'booking' | 'inquiry'
   id: string
   /** Guest name, read out by screen readers */
   guestName: string
@@ -17,7 +16,7 @@ interface Props {
   note?: string
 }
 
-export function DeleteEntryButton({ kind, id, guestName, note }: Props) {
+export function DeleteEntryButton({ id, guestName, note }: Props) {
   const [armed, setArmed] = useState(false)
   const [error, setError] = useState('')
   const [pending, start] = useTransition()
@@ -30,7 +29,7 @@ export function DeleteEntryButton({ kind, id, guestName, note }: Props) {
 
   const remove = () =>
     start(async () => {
-      const result = kind === 'booking' ? await deleteBooking(id) : await deleteInquiry(id)
+      const result = await deleteInquiry(id)
       if (!result.ok) {
         setError(result.message)
         setArmed(false)

@@ -15,7 +15,7 @@ export function TestEmailButton() {
         type="button"
         disabled={pending}
         onClick={() => startTransition(async () => setResult(await sendTestNotification()))}
-        className="inline-flex items-center gap-2 px-4 py-2 bg-charcoal text-white text-xs font-sans tracking-widest uppercase hover:bg-charcoal-light disabled:opacity-60"
+        className="inline-flex items-center gap-2 px-4 py-2 bg-charcoal !text-white text-xs font-sans tracking-widest uppercase hover:bg-charcoal-light disabled:opacity-60"
       >
         {pending ? <Loader2 size={13} className="animate-spin" /> : <Send size={13} />}
         Pošalji testni e-mail

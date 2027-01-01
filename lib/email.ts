@@ -355,6 +355,23 @@ export async function sendBookingDeclined(
   }, 'Obavijest gostu o odbijenom zahtjevu')
 }
 
+/** Short message to the hosts in Bosnian: what happened and a button to the right admin page. */
+export async function sendHostMessage(
+  message: { subject: string; lines: string[]; button: { label: string; url: string } },
+  recipients?: string | null
+): Promise<EmailDeliveryResult> {
+  const to = parseEmailList(recipients)
+  if (to.length === 0) return { sent: false, error: 'Adresa za obavijesti o rezervacijama nije podešena.' }
+  const { subject, lines, button } = message
+  return sendEmail({
+    from: FROM_ADDRESS,
+    to,
+    subject,
+    text: [...lines, '', `${button.label}: ${button.url}`].join('\n'),
+    html: `<!DOCTYPE html><html lang="bs"><head><meta charset="UTF-8"/></head><body style="margin:0;padding:32px 16px;background:#FAF8F4;font-family:Arial,sans-serif;color:#1C1C1C;"><div style="max-width:560px;margin:auto;background:#fff;border:1px solid #E8D0A9;padding:28px;font-size:17px;line-height:1.6;"><h1 style="margin:0 0 16px;font-size:22px;">${escapeHtml(subject)}</h1>${lines.map((line) => `<p style="margin:0 0 10px;">${escapeHtml(line)}</p>`).join('')}<p style="margin:24px 0 0;"><a href="${escapeHtml(button.url)}" style="display:inline-block;background:#C9A227;color:#1C1C1C;text-decoration:none;padding:14px 26px;font-weight:bold;border-radius:8px;">${escapeHtml(button.label)}</a></p></div></body></html>`,
+  }, 'Poruka domaćinima')
+}
+
 // --- Diagnostics (admin) -----------------------------------------------------
 
 /** What the server knows about the email setup, without calling Resend. */

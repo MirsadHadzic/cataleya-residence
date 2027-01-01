@@ -1,446 +1,169 @@
 // app/admin/page.tsx
+// Home of the admin: what has to be filled in, today's guests and the daily record.
 export const dynamic = 'force-dynamic'
 
-import { prisma } from '@/lib/prisma'
-import { BookingStatusButtons } from '@/components/admin/BookingStatusButtons'
+import Link from 'next/link'
+import { Lock, Plus } from 'lucide-react'
 import { EmailHealth } from '@/components/admin/EmailHealth'
-import { CalendarCheck, Users } from 'lucide-react'
+import { CalendarRefresh, MarkEmptyButton, PriceForm, QuestionButtons } from '@/components/admin/record/Buttons'
+import { plural } from '@/components/admin/record/format'
+import { Ledger, Legend, MonthSteps } from '@/components/admin/record/Ledger'
+import { findTasks, loadAdminData, type AdminData, type AdminStay } from '@/lib/adminData'
+import { verifyStaffSession } from '@/lib/auth'
+import { MAX_AGE_MINUTES } from '@/lib/calendarSync'
+import { getChannel } from '@/lib/channels'
+import { countNights, dayGenitive, dayTitle, isMonthKey, monthOf, nightsOf, nightsText, shortDay, stayText } from '@/lib/dates'
+import { prisma } from '@/lib/prisma'
 
-function fmtDate(date: Date): string {
-  return date.toLocaleDateString('bs-BA', {
-    day: 'numeric',
-    month: 'short',
-    year: 'numeric',
-  })
-}
-
-function getNights(checkIn: Date, checkOut: Date): number {
-  return Math.round((checkOut.getTime() - checkIn.getTime()) / (1000 * 60 * 60 * 24))
-}
-
-function fmtEur(amount: number): string {
-  return new Intl.NumberFormat('bs-BA', {
-    style: 'currency',
-    currency: 'EUR',
-    minimumFractionDigits: 0,
-  }).format(amount)
-}
-
-type BadgeStyle = {
-  bg: string
-  text: string
-  label: string
-}
-
-const STATUS_STYLES: Record<string, BadgeStyle> = {
-  PENDING: {
-    bg: 'bg-amber-50 border border-amber-200',
-    text: 'text-amber-700',
-    label: 'Na čekanju',
-  },
-  CONFIRMED: {
-    bg: 'bg-green-50 border border-green-200',
-    text: 'text-green-700',
-    label: 'Potvrđena',
-  },
-  CANCELLED: {
-    bg: 'bg-red-50 border border-red-200',
-    text: 'text-red-600',
-    label: 'Otkazana',
-  },
-}
-
-export default async function AdminBookingsPage() {
-  const bookings = await prisma.booking.findMany({
-    orderBy: { createdAt: 'desc' },
-    include: {
-      apartment: {
-        select: { name: true, slug: true, pricePerNight: true },
-      },
-    },
-  })
-
-  const inquiries = await prisma.bookingInquiry.findMany({
-    where: {
-      apartmentId: { in: bookings.map((b) => b.apartmentId) },
-    },
-    select: {
-      id: true,
-      apartmentId: true,
-      name: true,
-      email: true,
-      phone: true,
-      checkIn: true,
-      checkOut: true,
-    },
-  })
-
-  const inquiryMap = new Map<string, typeof inquiries[0]>()
-  for (const inq of inquiries) {
-    const key = `${inq.apartmentId}-${inq.checkIn.toISOString()}-${inq.checkOut.toISOString()}`
-    inquiryMap.set(key, inq)
-  }
-
-  // Counts for summary cards
-  const total = bookings.length
-  const pending = bookings.filter((b) => b.status === 'PENDING').length
-  const confirmed = bookings.filter((b) => b.status === 'CONFIRMED').length
-  const cancelled = bookings.filter((b) => b.status === 'CANCELLED').length
-
-  // Analytics
-  const now = new Date()
-  const monthStart = new Date(now.getFullYear(), now.getMonth(), 1)
-
-  const bookingsThisMonth = bookings.filter(
-    (b) => new Date(b.createdAt) >= monthStart
-  ).length
-
-  const activeBookings = bookings.filter((b) => b.status !== 'CANCELLED')
-
-  const estimatedRevenue = activeBookings.reduce((sum, b) =>
-    sum + (b.totalPrice ?? getNights(b.checkIn, b.checkOut) * b.apartment.pricePerNight), 0)
-
-  const avgNights =
-    activeBookings.length > 0
-      ? activeBookings.reduce((sum, b) => sum + getNights(b.checkIn, b.checkOut), 0) /
-        activeBookings.length
-      : 0
+export default async function AdminHomePage({ searchParams }: { searchParams: Promise<{ month?: string }> }) {
+  const [{ role }, { month: asked }, data, requests] = await Promise.all([
+    verifyStaffSession(), searchParams, loadAdminData(), prisma.bookingInquiry.count({ where: { status: 'PENDING' } }),
+  ])
+  const owner = role === 'ADMIN'
+  const { overlaps, questions, gaps, withoutPrice, brokenFeeds } = findTasks(data)
+  const month = isMonthKey(asked) ? asked : monthOf(data.today)
+  const name = (id: string) => data.apartments.find((a) => a.id === id)?.name ?? ''
+  const label = (stay: { channel: string }) => getChannel(stay.channel).label
+  const openNights = gaps.reduce((sum, gap) => sum + nightsOf(gap.from, gap.to), 0)
+  const connected = data.feeds.filter((feed) => feed.importUrl)
+  const stale = connected.some((feed) => !feed.lastTriedAt || Date.now() - feed.lastTriedAt.getTime() > MAX_AGE_MINUTES * 60_000)
+  const busy = overlaps.length + questions.length + gaps.length + withoutPrice.length > 0
 
   return (
-    <div className="space-y-8">
-      {/* Page header */}
-      <div>
-        <h2 className="font-serif text-2xl text-charcoal mb-1">Rezervacije</h2>
-        <p className="text-gray-500 text-sm font-sans font-light">
-          Upravljajte rezervacijama i njihovim statusima.
-        </p>
+    <div className="adm">
+      <CalendarRefresh stale={stale} />
+      <div className="head">
+        <div>
+          <h1>{dayTitle(data.today)}</h1>
+          <p className="mut">{busy ? 'Ima nekoliko stvari za popuniti.' : 'Sve je popunjeno.'}</p>
+        </div>
+        <Link className="btn gold tall" href="/admin/bookings/new"><Plus size={20} />Nova rezervacija</Link>
       </div>
 
-      {/* Shown only when booking notifications are not set up correctly */}
-      <EmailHealth />
+      <div className="stack">
+        {owner && <EmailHealth />}
 
-      {/* Analytics cards */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-        <div className="bg-white border border-gray-200 p-5 border-l-2 border-l-gold">
-          <div className="text-xs font-sans uppercase tracking-widest text-gray-400 mb-2">
-            Ovaj mjesec
-          </div>
-          <div className="font-serif text-3xl text-charcoal mb-0.5">
-            {bookingsThisMonth}
-          </div>
-          <div className="text-xs font-sans text-gray-400 font-light">
-            {now.toLocaleString('bs-BA', { month: 'long', year: 'numeric' })}
-          </div>
-        </div>
-
-        <div className="bg-white border border-gray-200 p-5 border-l-2 border-l-gold">
-          <div className="text-xs font-sans uppercase tracking-widest text-gray-400 mb-2">
-            Procijenjeni prihod
-          </div>
-          <div className="font-serif text-3xl text-charcoal mb-0.5">
-            {fmtEur(estimatedRevenue)}
-          </div>
-          <div className="text-xs font-sans text-gray-400 font-light">
-            Bez otkazanih
-          </div>
-        </div>
-
-        <div className="bg-white border border-gray-200 p-5 border-l-2 border-l-gold">
-          <div className="text-xs font-sans uppercase tracking-widest text-gray-400 mb-2">
-            Prosječan boravak
-          </div>
-          <div className="font-serif text-3xl text-charcoal mb-0.5">
-            {avgNights > 0 ? `${avgNights.toFixed(1)}` : '-'}
-          </div>
-          <div className="text-xs font-sans text-gray-400 font-light">
-            noćenja po rezervaciji
-          </div>
-        </div>
-
-        <div className="bg-white border border-amber-200 p-5 border-l-2 border-l-amber-400">
-          <div className="text-xs font-sans uppercase tracking-widest text-gray-400 mb-2">
-            Na čekanju
-          </div>
-          <div className="font-serif text-3xl text-amber-600 mb-0.5">
-            {pending}
-          </div>
-          <div className="text-xs font-sans text-gray-400 font-light">
-            čeka obradu
-          </div>
-        </div>
-      </div>
-
-      {/* Summary cards */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-        {[
-          { label: 'Ukupno', value: total, color: 'text-charcoal' },
-          { label: 'Na čekanju', value: pending, color: 'text-amber-600' },
-          { label: 'Potvrđene', value: confirmed, color: 'text-green-600' },
-          { label: 'Otkazane', value: cancelled, color: 'text-red-500' },
-        ].map(({ label, value, color }) => (
-          <div key={label} className="bg-white border border-gray-200 p-5">
-            <div className={`font-serif text-3xl mb-1 ${color}`}>{value}</div>
-            <div className="text-gray-400 text-xs font-sans uppercase tracking-widest">
-              {label}
+        {overlaps.map(([a, b]) => (
+          <section key={a.id + b.id} className="todo red">
+            <h2>Preklapanje: {name(a.apartmentId)}</h2>
+            <p>{label(a)} ({stayText(a.from, a.to)}) i {label(b)} ({stayText(b.from, b.to)}) drže iste noći. Jedan gost mora dobiti drugi apartman ili termin.</p>
+            <div className="acts">
+              {[a, b].map((stay) => <Link key={stay.id} className="btn" href={`/admin/bookings/${stay.id}`}>Otvori: {label(stay)}</Link>)}
             </div>
-          </div>
+          </section>
         ))}
+
+        {owner && requests > 0 && (
+          <section className="todo">
+            <div className="item first">
+              <h2>{plural(requests, 'novi zahtjev', 'nova zahtjeva', 'novih zahtjeva')} sa sajta</h2>
+              <Link className="btn main" href="/admin/inquiries">Pogledaj</Link>
+            </div>
+          </section>
+        )}
+
+        {questions.length > 0 && (
+          <section className="todo">
+            <h2>Jeste li vi zatvorili datume?</h2>
+            <p>Na platformi su zatvoreni isti datumi koje već drži vaš gost.</p>
+            {questions.map((question) => (
+              <div key={question.id} className="item">
+                <span><b>{label(question)}, {name(question.apartmentId)}</b><br />{stayText(question.from, question.to)}</span>
+                <QuestionButtons id={question.id} />
+              </div>
+            ))}
+          </section>
+        )}
+
+        {gaps.length > 0 && (
+          <section className="todo">
+            <h2>Popuni evidenciju: {countNights(openNights)}</h2>
+            <p>Je li neko spavao ovih noći?</p>
+            {gaps.map((gap) => (
+              <div key={gap.apartmentId + gap.from} className="item">
+                <span><b>{name(gap.apartmentId)}</b><br />{countNights(nightsOf(gap.from, gap.to))}, {nightsText(gap.from, gap.to)}</span>
+                <span className="acts">
+                  <MarkEmptyButton ranges={[gap]} label="Nije rezervisano" />
+                  <Link className="btn main" href={`/admin/bookings/new?apartment=${gap.apartmentId}&from=${gap.from}&to=${gap.to}`}>Rezervisano</Link>
+                </span>
+              </div>
+            ))}
+            {gaps.length > 1 && (
+              <div className="item">
+                <span>Ako nije bilo gostiju ni u jednoj od ovih noći:</span>
+                <MarkEmptyButton ranges={gaps} label="Ništa nije bilo rezervisano" />
+              </div>
+            )}
+          </section>
+        )}
+
+        {withoutPrice.length > 0 && (
+          <section className="todo">
+            <h2>Upiši cijenu</h2>
+            {withoutPrice.map((stay) => (
+              <div key={stay.id} className="item">
+                <span><b>{label(stay)}, {name(stay.apartmentId)}</b><br />{stayText(stay.from, stay.to)}</span>
+                <PriceForm id={stay.id} label={`Ukupna cijena, ${label(stay)}, ${stayText(stay.from, stay.to)}`} />
+              </div>
+            ))}
+          </section>
+        )}
+
+        {owner && brokenFeeds.length > 0 && (
+          <section className="todo red">
+            <h2>Kalendar se ne čita</h2>
+            {brokenFeeds.map((feed) => <p key={feed.id}>{label(feed)}, {name(feed.apartmentId)}: {feed.lastError}</p>)}
+            <div className="acts"><Link className="btn" href="/admin/channels">Otvori kanale</Link></div>
+          </section>
+        )}
+
+        {owner && connected.length === 0 && (
+          <section className="card question">
+            <h2>Povežite Booking i Airbnb</h2>
+            <p className="para">Rezervacije tada ulaze same, a zauzeti datumi se zatvaraju na svim platformama.</p>
+            <Link className="btn main" href="/admin/channels">Poveži</Link>
+          </section>
+        )}
+
+        <section className="today" aria-label="Danas">
+          {data.apartments.map((apartment) => <TodayCard key={apartment.id} data={data} apartment={apartment} label={label} />)}
+        </section>
+
+        <section className="card flush" id="evidencija">
+          <div className="head tight">
+            <h2>Evidencija po danima</h2>
+            <MonthSteps month={month} href={(value) => `/admin?month=${value}`} />
+          </div>
+          <Ledger data={data} month={month} />
+          <Legend><span><Lock />upisano automatski, zaključano</span></Legend>
+        </section>
       </div>
+    </div>
+  )
+}
 
-      {/* No bookings state */}
-      {bookings.length === 0 && (
-        <div className="bg-white border border-gray-200 p-16 text-center">
-          <CalendarCheck size={32} className="text-gold mx-auto mb-4" strokeWidth={1.5} />
-          <p className="text-gray-400 text-sm font-sans">Još nema rezervacija.</p>
-        </div>
-      )}
-
-      {/* Desktop table */}
-      {bookings.length > 0 && (
-        <>
-          <div className="hidden lg:block bg-white border border-gray-200 overflow-hidden">
-            <table className="w-full">
-              <thead>
-                <tr className="bg-gray-50 border-b border-gray-100">
-                  {[
-                    'Apartman',
-                    'Gost',
-                    'Datumi',
-                    'Gosti',
-                    'Procijenjeni iznos',
-                    'Status',
-                    'Kreirano',
-                    'Radnje',
-                  ].map((col) => (
-                    <th
-                      key={col}
-                      className="text-left px-5 py-3 text-xs font-sans font-500 text-gray-400 uppercase tracking-widest whitespace-nowrap"
-                    >
-                      {col}
-                    </th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-gray-50">
-                {bookings.map((booking) => {
-                  const key = `${booking.apartmentId}-${booking.checkIn.toISOString()}-${booking.checkOut.toISOString()}`
-                  const inquiry = inquiryMap.get(key)
-                  const nights = getNights(booking.checkIn, booking.checkOut)
-                  const style = STATUS_STYLES[booking.status] || STATUS_STYLES.PENDING
-                  const guestName = booking.guestName || inquiry?.name
-                  const guestEmail = booking.guestEmail || inquiry?.email
-                  const guestPhone = booking.guestPhone || inquiry?.phone
-                  const nightlyRate = booking.pricePerNight ?? booking.apartment.pricePerNight
-                  const totalPrice = booking.totalPrice ?? nights * nightlyRate
-
-                  return (
-                    <tr key={booking.id} className="hover:bg-gray-50/60 transition-colors">
-                      {/* Apartment */}
-                      <td className="px-5 py-4">
-                        <span className="font-sans text-sm font-500 text-charcoal">
-                          {booking.apartment.name}
-                        </span>
-                      </td>
-
-                      {/* Guest */}
-                      <td className="px-5 py-4">
-                        {guestName ? (
-                          <div>
-                            <div className="font-sans text-sm text-charcoal">
-                              {guestName}
-                            </div>
-                            {guestEmail && <a
-                              href={`mailto:${guestEmail}`}
-                              className="text-xs text-gold hover:underline font-light block"
-                            >
-                              {guestEmail}
-                            </a>}
-                            {guestPhone && (
-                              <a
-                                href={`tel:${guestPhone}`}
-                                className="text-xs text-gray-400 hover:text-charcoal font-light block"
-                              >
-                                {guestPhone}
-                              </a>
-                            )}
-                          </div>
-                        ) : (
-                          <span className="text-xs text-gray-400 font-sans italic">
-                            Nije pronađen gost
-                          </span>
-                        )}
-                      </td>
-
-                      {/* Dates */}
-                      <td className="px-5 py-4">
-                        <div className="font-sans text-sm text-charcoal">
-                          {fmtDate(booking.checkIn)}
-                        </div>
-                        <div className="text-xs text-gray-400 font-light">
-                          do {fmtDate(booking.checkOut)}
-                        </div>
-                        <div className="text-xs text-taupe font-light mt-0.5">
-                          {nights} {nights === 1 ? 'noćenje' : 'noćenja'}
-                        </div>
-                      </td>
-
-                      {/* Guests */}
-                      <td className="px-5 py-4">
-                        <div className="flex items-center gap-1.5 text-sm text-charcoal font-sans">
-                          <Users size={13} className="text-gold" strokeWidth={1.5} />
-                          {booking.guests}
-                        </div>
-                      </td>
-
-                      {/* Est. Total */}
-                      <td className="px-5 py-4">
-                        <div className="font-serif text-sm text-charcoal">
-                          {fmtEur(totalPrice)}
-                        </div>
-                        <div className="text-xs text-gray-400 font-sans font-light">
-                          {nights} × {fmtEur(nightlyRate)}
-                        </div>
-                      </td>
-
-                      {/* Status badge */}
-                      <td className="px-5 py-4">
-                        <span
-                          className={`inline-flex items-center px-2.5 py-1 text-xs font-sans font-500 ${style.bg} ${style.text}`}
-                        >
-                          {style.label}
-                        </span>
-                      </td>
-
-                      {/* Created */}
-                      <td className="px-5 py-4">
-                        <span className="text-xs text-gray-400 font-sans font-light">
-                          {fmtDate(booking.createdAt)}
-                        </span>
-                      </td>
-
-                      {/* Actions */}
-                      <td className="px-5 py-4">
-                        <BookingStatusButtons
-                          bookingId={booking.id}
-                          status={booking.status}
-                          guestName={booking.guestName}
-                        />
-                      </td>
-                    </tr>
-                  )
-                })}
-              </tbody>
-            </table>
-          </div>
-
-          {/* Mobile cards */}
-          <div className="lg:hidden space-y-3">
-            {bookings.map((booking) => {
-              const key = `${booking.apartmentId}-${booking.checkIn.toISOString()}-${booking.checkOut.toISOString()}`
-              const inquiry = inquiryMap.get(key)
-              const nights = getNights(booking.checkIn, booking.checkOut)
-              const style = STATUS_STYLES[booking.status] || STATUS_STYLES.PENDING
-              const guestName = booking.guestName || inquiry?.name
-              const guestEmail = booking.guestEmail || inquiry?.email
-              const nightlyRate = booking.pricePerNight ?? booking.apartment.pricePerNight
-              const totalPrice = booking.totalPrice ?? nights * nightlyRate
-
-              return (
-                <div
-                  key={booking.id}
-                  className="bg-white border border-gray-200 p-5 space-y-4"
-                >
-                  {/* Top row: apartment + status */}
-                  <div className="flex items-start justify-between gap-3">
-                    <div>
-                      <div className="font-serif text-base text-charcoal">
-                        {booking.apartment.name}
-                      </div>
-                      <div className="text-xs text-taupe font-sans font-light mt-0.5">
-                        {fmtDate(booking.createdAt)}
-                      </div>
-                    </div>
-                    <span
-                      className={`inline-flex items-center px-2.5 py-1 text-xs font-sans font-500 flex-shrink-0 ${style.bg} ${style.text}`}
-                    >
-                      {style.label}
-                    </span>
-                  </div>
-
-                  {/* Dates */}
-                  <div className="flex items-center gap-4 py-3 border-t border-b border-gray-100">
-                    <div>
-                      <div className="text-xs text-gray-400 uppercase tracking-widest font-sans mb-0.5">
-                        Dolazak
-                      </div>
-                      <div className="text-sm text-charcoal font-sans">
-                        {fmtDate(booking.checkIn)}
-                      </div>
-                    </div>
-                    <div className="h-px flex-1 bg-gray-200" />
-                    <div>
-                      <div className="text-xs text-gray-400 uppercase tracking-widest font-sans mb-0.5">
-                        Odlazak
-                      </div>
-                      <div className="text-sm text-charcoal font-sans">
-                        {fmtDate(booking.checkOut)}
-                      </div>
-                    </div>
-                  </div>
-
-                  {/* Guest + nights */}
-                  <div className="flex items-center justify-between">
-                    {guestName ? (
-                      <div>
-                        <div className="font-sans text-sm text-charcoal">{guestName}</div>
-                        {guestEmail && <a
-                          href={`mailto:${guestEmail}`}
-                          className="text-xs text-gold font-light"
-                        >
-                          {guestEmail}
-                        </a>}
-                      </div>
-                    ) : (
-                      <span className="text-xs text-gray-400 font-sans italic">
-                        Nije pronađen gost
-                      </span>
-                    )}
-                    <div className="flex items-center gap-1 text-sm text-charcoal font-sans">
-                      <Users size={13} className="text-gold" strokeWidth={1.5} />
-                      {booking.guests} {booking.guests === 1 ? 'gost' : 'gostiju'}
-                      <span className="text-gray-400 ml-1 font-light">
-                        &bull; {nights} noćenja
-                      </span>
-                    </div>
-                  </div>
-
-                  {/* Est. Total */}
-                  <div className="flex items-center justify-between py-2 border-t border-gray-100">
-                    <span className="text-xs text-gray-400 font-sans uppercase tracking-widest">
-                      Ukupno
-                    </span>
-                    <div className="text-right">
-                      <span className="font-serif text-sm text-charcoal">
-                        {fmtEur(totalPrice)}
-                      </span>
-                      <span className="text-xs text-gray-400 font-sans font-light ml-1.5">
-                        ({nights} × {fmtEur(nightlyRate)})
-                      </span>
-                    </div>
-                  </div>
-
-                  {/* Actions */}
-                  <BookingStatusButtons
-                    bookingId={booking.id}
-                    status={booking.status}
-                    guestName={booking.guestName}
-                  />
-                </div>
-              )
-            })}
-          </div>
-        </>
-      )}
+function TodayCard({ data, apartment, label }: {
+  data: AdminData; apartment: { id: string; name: string }; label: (stay: AdminStay) => string
+}) {
+  const { today } = data
+  const stays = data.stays.filter((stay) => stay.apartmentId === apartment.id)
+  const now = stays.find((stay) => stay.from <= today && today < stay.to)
+  const leaves = stays.find((stay) => stay.to === today)
+  const next = stays.find((stay) => stay.from > today)
+  const closed = data.blocks.some((block) => block.apartmentId === apartment.id && block.from <= today && today < block.to)
+  return (
+    <div className="card">
+      <h3>{apartment.name}</h3>
+      <p>
+        {!now && (closed ? <b>Zatvoreno</b> : <b>Slobodno večeras</b>)}
+        {now && (now.from === today
+          ? <><b>Danas dolazi</b> {now.guest || 'gost'} ({label(now)})</>
+          : <><b>Zauzeto</b> do {dayGenitive(now.to)} ({label(now)})</>)}
+      </p>
+      <p className="mut small">
+        {leaves && <>Danas odlazi {leaves.guest || `gost (${label(leaves)})`}. </>}
+        {next ? <>Sljedeći dolazak {shortDay(next.from)}.</> : 'Nema najavljenih dolazaka.'}
+      </p>
     </div>
   )
 }

@@ -23,6 +23,7 @@ export async function getBookingSignal(apartmentId: string): Promise<BookingSign
   today.setHours(12, 0, 0, 0)
   const windowEnd = new Date(today)
   windowEnd.setDate(windowEnd.getDate() + WINDOW_DAYS)
+  const twoWeeksAgo = new Date(Date.now() - 14 * 24 * 60 * 60 * 1000)
 
   const [bookings, blocks, recentConfirmed] = await Promise.all([
     prisma.booking.findMany({
@@ -46,7 +47,11 @@ export async function getBookingSignal(apartmentId: string): Promise<BookingSign
       where: {
         apartmentId,
         status: 'CONFIRMED',
-        createdAt: { gte: new Date(Date.now() - 14 * 24 * 60 * 60 * 1000) },
+        // Reservations imported from a platform's report are new in our database, not new bookings.
+        OR: [
+          { bookedAt: { gte: twoWeeksAgo } },
+          { bookedAt: null, source: 'WEBSITE', createdAt: { gte: twoWeeksAgo } },
+        ],
       },
     }),
   ])

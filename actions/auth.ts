@@ -28,13 +28,17 @@ export async function loginAction(_prev: LoginState, formData: FormData): Promis
     }
   }
 
-  if (username !== expectedUsername || password !== expectedPassword) {
+  // Optional second login, only for the daily record: user "unos" with ENTRY_PASSWORD.
+  const entryPassword = process.env.ENTRY_PASSWORD
+  const isOwner = username === expectedUsername && password === expectedPassword
+  const isEntry = Boolean(entryPassword) && username === 'unos' && password === entryPassword
+  if (!isOwner && !isEntry) {
     return { success: false, message: 'Neispravno korisničko ime ili lozinka.' }
   }
 
   const duration = 7 * 24 * 60 * 60 * 1000 // 7 days
   const expires = Date.now() + duration
-  const payload = { user: username, expires }
+  const payload = { user: username, role: isOwner ? 'ADMIN' : 'ENTRY', expires }
 
   const secret = getSessionSecret()
   if (!secret) {

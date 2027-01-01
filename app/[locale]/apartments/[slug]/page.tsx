@@ -7,6 +7,7 @@ import { languageAlternates, localePath } from '@/i18n/routing'
 import { localizeApartment } from '@/lib/localizeApartment'
 import { prisma } from '@/lib/prisma'
 import { BookingInquiryForm } from '@/components/booking/BookingInquiryForm'
+import { CalendarPing } from '@/components/booking/CalendarPing'
 import { BookingSignalBadge } from '@/components/apartments/BookingSignalBadge'
 import { AvailabilityCalendar } from '@/components/apartments/AvailabilityCalendar'
 import { ApartmentGallery } from '@/components/apartments/ApartmentGallery'
@@ -100,8 +101,9 @@ export default async function ApartmentDetailPage({ params }: Props) {
     notFound()
   }
 
-  const [signal, seasons, confirmedRanges, blockedRanges] = await Promise.all([
+  const [signal, connected, seasons, confirmedRanges, blockedRanges] = await Promise.all([
     getBookingSignal(apartment.id),
+    prisma.channelFeed.count({ where: { importUrl: { not: null } } }),
     // Seasonal prices, so the guest sees the same nightly price the hosts will confirm.
     prisma.seasonPrice.findMany({
       where: { apartmentId: apartment.id, endDate: { gt: new Date() } },
@@ -154,6 +156,7 @@ export default async function ApartmentDetailPage({ params }: Props) {
     <>
       {/* -- Image Gallery --------------------------------------- */}
       <ApartmentGallery images={apartment.images} name={apartment.name} />
+      {connected > 0 && <CalendarPing />}
 
       {/* -- Main Content ---------------------------------------- */}
       <div className="container-content py-12 pb-28 md:py-16 md:pb-32">
