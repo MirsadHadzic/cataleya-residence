@@ -5,11 +5,11 @@ import { prisma } from '@/lib/prisma'
 import { SettingsForm } from '@/components/admin/SettingsForm'
 import { EmailHealth } from '@/components/admin/EmailHealth'
 import { AnalyticsSettings } from '@/components/admin/AnalyticsSettings'
-import { RatesForm } from '@/components/admin/record/RatesForm'
+import { RecordForm } from '@/components/admin/record/RecordForm'
 import { getReportSettings } from '@/lib/record'
 
 export default async function AdminSettingsPage() {
-  const [settings, rates] = await Promise.all([prisma.siteSettings.findFirst(), getReportSettings()])
+  const [settings, record] = await Promise.all([prisma.siteSettings.findFirst(), getReportSettings()])
 
   const defaults = {
     siteName: settings?.siteName ?? 'Cataleya Residence',
@@ -29,14 +29,8 @@ export default async function AdminSettingsPage() {
       </div>
       <section className="adm" id="evidencija">
         <div className="card">
-          <h2>Evidencija i obračun</h2>
-          <RatesForm
-            key={rates.updatedAt.toISOString()}
-            rates={{
-              bookingRate: rates.bookingRate, airbnbRate: rates.airbnbRate, otherRate: rates.otherRate, partnerName: rates.partnerName,
-              partnerRate: rates.partnerRate, trackFrom: rates.trackFrom, reminderOn: rates.reminderOn,
-            }}
-          />
+          <h2>Evidencija</h2>
+          <RecordForm key={record.updatedAt.toISOString()} settings={{ trackFrom: record.trackFrom, reminderOn: record.reminderOn }} />
         </div>
       </section>
       <EmailHealth showWhenOk />

@@ -41,7 +41,8 @@ export interface OpenQuestion extends Range {
 
 export interface AdminData {
   today: string
-  settings: ReportSettings
+  settings: Pick<ReportSettings, 'trackFrom' | 'reminderOn' | 'reminderSentOn'>
+  /** Zero unless the page is the settlement, see `loadAdminData` */
   rates: ReportRates
   apartments: { id: string; name: string; pricePerNight: number }[]
   stays: AdminStay[]
@@ -53,7 +54,13 @@ export interface AdminData {
   feeds: ChannelFeed[]
 }
 
-export async function loadAdminData(now = new Date()): Promise<AdminData> {
+const NO_RATES: ReportRates = { booking: 0, airbnb: 0, other: 0, partner: 0 }
+
+/**
+ * Commissions and the agreed percentage are left out, so that no page can show them by mistake.
+ * Only what the partner's login opens asks for them, with `settlement`.
+ */
+export async function loadAdminData(now = new Date(), { settlement = false } = {}): Promise<AdminData> {
   const [settings, apartments, bookings, blocked, checks, feeds] = await Promise.all([
     getReportSettings(),
     prisma.apartment.findMany({ where: { active: true }, select: { id: true, name: true, pricePerNight: true }, orderBy: { name: 'asc' } }),
@@ -67,13 +74,13 @@ export async function loadAdminData(now = new Date()): Promise<AdminData> {
 
   return {
     today: todayKey(now),
-    settings,
-    rates: { booking: settings.bookingRate, airbnb: settings.airbnbRate, other: settings.otherRate, partner: settings.partnerRate },
+    settings: { trackFrom: settings.trackFrom, reminderOn: settings.reminderOn, reminderSentOn: settings.reminderSentOn },
+    rates: settlement ? { booking: settings.bookingRate, airbnb: settings.airbnbRate, other: settings.otherRate, partner: settings.partnerRate } : NO_RATES,
     apartments,
     stays: bookings.filter((b) => b.status === 'CONFIRMED').map((b) => ({
       id: b.id, apartmentId: b.apartmentId, ...rangeOf(b), channel: channelOf(b).key, foundVia: b.foundVia,
-      bookedOn: b.bookedAt ? todayKey(b.bookedAt) : null, total: b.totalPrice, commission: b.commissionAmount,
-      country: b.guestCountry, partnerShare: b.partnerShare, guest: b.guestName, phone: b.guestPhone, notes: b.notes,
+      bookedOn: b.bookedAt ? todayKey(b.bookedAt) : null, total: b.totalPrice, commission: settlement ? b.commissionAmount : null,
+      country: b.guestCountry, partnerShare: settlement ? b.partnerShare : null, guest: b.guestName, phone: b.guestPhone, notes: b.notes,
       reference: b.externalRef, locked: channelIsLocked(b), fromPlatform: isFromPlatform(b),
       verified: b.verifiedAt !== null, vanished: b.missingSince !== null,
     })),

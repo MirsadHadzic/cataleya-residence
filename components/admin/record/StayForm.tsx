@@ -22,14 +22,16 @@ export interface StayFormValues {
   email: string | null
   guests: number
   notes: string | null
-  partnerShare: boolean
 }
 
-export function StayForm({ stay, apartments, lockedDates, lockedChannel, direct, owner, partnerRate }: {
+export function StayForm({ stay, apartments, lockedDates, lockedChannel, direct, deal }: {
   stay: StayFormValues; apartments: { id: string; name: string }[]
-  lockedDates: boolean; lockedChannel: boolean; direct: boolean; owner: boolean; partnerRate: number
+  lockedDates: boolean; lockedChannel: boolean; direct: boolean
+  /** Only for the partner's login: does this stay count towards the agreed percentage */
+  deal: { counts: boolean; rate: number } | null
 }) {
   const [values, setValues] = useState(stay)
+  const [counts, setCounts] = useState(deal?.counts)
   const { save, pending, error } = useSave()
   const set = (change: Partial<StayFormValues>) => setValues((old) => ({ ...old, ...change }))
 
@@ -39,7 +41,7 @@ export function StayForm({ stay, apartments, lockedDates, lockedChannel, direct,
       ...(lockedDates ? {} : { apartmentId: values.apartmentId, from: values.from, to: values.to }),
       ...(lockedChannel ? {} : { channel: values.channel }),
       ...(direct ? { foundVia: values.foundVia } : {}),
-      ...(owner && direct && values.partnerShare !== stay.partnerShare ? { partnerShare: values.partnerShare } : {}),
+      ...(deal && counts !== deal.counts ? { partnerShare: counts } : {}),
     }
     save(() => saveChanges(stay.id, changes), { inPlace: true })
   }
@@ -84,10 +86,10 @@ export function StayForm({ stay, apartments, lockedDates, lockedChannel, direct,
         <label>Telefon<input className="in" inputMode="tel" value={values.phone ?? ''} autoComplete="off" onChange={(e) => set({ phone: e.target.value })} /></label>
         <label className="wide">Email<input className="in" type="email" value={values.email ?? ''} autoComplete="off" onChange={(e) => set({ email: e.target.value })} /></label>
         <label className="wide">Napomena<textarea className="in" value={values.notes ?? ''} onChange={(e) => set({ notes: e.target.value })} /></label>
-        {owner && direct && partnerRate > 0 && (
+        {deal && (
           <label className="wide check">
-            <input type="checkbox" checked={values.partnerShare} onChange={(e) => set({ partnerShare: e.target.checked })} />
-            Ulazi u dogovoreni dio ({String(partnerRate).replace('.', ',')}%)
+            <input type="checkbox" checked={counts} onChange={(e) => setCounts(e.target.checked)} />
+            Ulazi u dogovoreni dio ({String(deal.rate).replace('.', ',')}%)
           </label>
         )}
       </div>

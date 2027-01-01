@@ -7,29 +7,31 @@ import { notFound } from 'next/navigation'
 import { ChevronLeft, Lock } from 'lucide-react'
 import { CancelButtons, NotReservationButton, PriceForm, SendConfirmationButton } from '@/components/admin/record/Buttons'
 import { StayForm } from '@/components/admin/record/StayForm'
-import { verifyStaffSession } from '@/lib/auth'
+import { isOwner, verifyStaffSession } from '@/lib/auth'
 import { CLEAR_ABOUT_RESERVATIONS } from '@/lib/calendarPlan'
 import { channelIsLocked, channelOf, foundLabel, isFromPlatform } from '@/lib/channels'
 import { countryName } from '@/lib/countries'
 import { countDays, countNights, dayGenitive, monthOf, nightsOf, numericDay, stayTextWithYear, todayKey } from '@/lib/dates'
 import { formatMoney } from '@/lib/money'
 import { prisma } from '@/lib/prisma'
-import { getReportSettings, rangeOf } from '@/lib/record'
+import { getReportSettings, rangeOf, readHistory } from '@/lib/record'
 import { HistoryList } from '@/components/admin/record/HistoryList'
 
 const STATUS = { PENDING: 'Čeka potvrdu', CONFIRMED: 'Potvrđeno', CANCELLED: 'Otkazano' } as const
 
 export default async function BookingPage({ params }: { params: Promise<{ id: string }> }) {
   const [{ role }, { id }] = await Promise.all([verifyStaffSession(), params])
-  const [booking, apartments, settings, history] = await Promise.all([
+  const partner = role === 'PARTNER'
+  const [booking, apartments, settings, history, settlementHistory] = await Promise.all([
     prisma.booking.findUnique({ where: { id }, include: { apartment: { select: { name: true } } } }),
     prisma.apartment.findMany({ where: { active: true }, select: { id: true, name: true }, orderBy: { name: 'asc' } }),
     getReportSettings(),
-    prisma.auditLog.findMany({ where: { bookingId: id }, orderBy: { createdAt: 'desc' }, take: 50 }),
+    readHistory({ bookingId: id, take: 50 }),
+    partner ? readHistory({ bookingId: id, take: 50, settlement: true }) : [],
   ])
   if (!booking) notFound()
 
-  const owner = role === 'ADMIN'
+  const owner = isOwner(role)
   const { from, to } = rangeOf(booking)
   const channel = channelOf(booking)
   const direct = channel.kind === 'DIRECT'
@@ -57,8 +59,8 @@ export default async function BookingPage({ params }: { params: Promise<{ id: st
     ...(booking.marketing ? [['Kampanja ili stranica', booking.marketing] as [string, string]] : []),
     ...(total !== null ? [
       ['Cijena', `${formatMoney(total, 'EUR')} (${formatMoney(total, 'BAM')}), po noći ${formatMoney(total / nights)}`] as [string, string],
-      ...(!direct && commission !== null ? [['Provizija', `${formatMoney(commission)}${booking.commissionAmount === null ? ` (računato ${String(rate).replace('.', ',')}%)` : ' (iz izvještaja)'}`] as [string, string]] : []),
-      ...(owner && inDeal ? [['Dogovoreni dio', `${formatMoney((total * settings.partnerRate) / 100)} (${String(settings.partnerRate).replace('.', ',')}%)`] as [string, string]] : []),
+      ...(partner && !direct && commission !== null ? [['Provizija', `${formatMoney(commission)}${booking.commissionAmount === null ? ` (računato ${String(rate).replace('.', ',')}%)` : ' (iz izvještaja)'}`] as [string, string]] : []),
+      ...(partner && inDeal ? [['Dogovoreni dio', `${formatMoney((total * settings.partnerRate) / 100)} (${String(settings.partnerRate).replace('.', ',')}%)`] as [string, string]] : []),
     ] : []),
     ...(booking.notes ? [['Napomena', booking.notes] as [string, string]] : []),
   ]
@@ -102,9 +104,10 @@ export default async function BookingPage({ params }: { params: Promise<{ id: st
                 key={booking.updatedAt.toISOString()}
                 stay={{
                   id: booking.id, apartmentId: booking.apartmentId, from, to, channel: channel.key, foundVia: booking.foundVia, country: booking.guestCountry,
-                  guest: booking.guestName, phone: booking.guestPhone, email: booking.guestEmail, guests: booking.guests, notes: booking.notes, partnerShare: booking.partnerShare ?? true,
+                  guest: booking.guestName, phone: booking.guestPhone, email: booking.guestEmail, guests: booking.guests, notes: booking.notes,
                 }}
-                apartments={apartments} lockedDates={platform} lockedChannel={locked} direct={direct} owner={owner} partnerRate={settings.partnerRate}
+                apartments={apartments} lockedDates={platform} lockedChannel={locked} direct={direct}
+                deal={partner && direct && settings.partnerRate > 0 ? { counts: booking.partnerShare ?? true, rate: settings.partnerRate } : null}
               />
             </details>
             <div className="acts below">
@@ -119,6 +122,7 @@ export default async function BookingPage({ params }: { params: Promise<{ id: st
         <section className="card">
           <h2>Historija</h2>
           <HistoryList lines={history} empty="Za ovu rezervaciju još nema zapisa." />
+          {settlementHistory.length > 0 && <><h3 className="gap">Obračun</h3><HistoryList lines={settlementHistory} empty="" /></>}
         </section>
       </div>
     </div>

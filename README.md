@@ -150,9 +150,16 @@ double bookings and new requests. The record starts on the day set in Admin → 
 
 Admin → Analitika counts everything from reservations with `lib/report.ts`: a night carries an equal
 part of the price of its stay, so days, months, apartments and sources add up to the same total.
-Numbers cover nights until yesterday; what is booked ahead is shown separately. Commission is exact
-when it comes from a platform's report, otherwise from the rates in Postavke. There, a percentage of
-direct bookings for a partner can be set too; it is off by default. "Šta dalje" is `lib/advice.ts`.
+Numbers cover nights until yesterday; what is booked ahead is shown separately. The home page shows the
+same numbers for a month or a year, there with the guests who have not arrived yet. "Šta dalje" is
+`lib/advice.ts`.
+
+`/admin/settlement` (Obračun) has a password of its own. It is chosen once, on the first visit with the
+`admin` login; after that the page opens, and is in the menu, only for user `obracun` with that password.
+Delete the row of `partner_access` to choose a new one. Commissions, the percentage of direct bookings for a
+partner (off by default), what is left after both, and the history of these rates are only there.
+Commission is exact when it comes from a platform's report, otherwise from the rates on that page. Other
+pages and the normal Excel file must never show them.
 
 ## Booking platforms
 

@@ -1,22 +1,26 @@
 // app/admin/bookings/page.tsx
-// All reservations with filters, and dates closed by the host.
+// All reservations with filters, dates closed by the host, and the history of all changes.
 export const dynamic = 'force-dynamic'
 
 import Link from 'next/link'
-import { Lock, Plus } from 'lucide-react'
+import { Plus } from 'lucide-react'
 import { CloseDatesForm, OpenDatesButton } from '@/components/admin/record/Buttons'
 import { Filters } from '@/components/admin/record/Filters'
-import { money } from '@/components/admin/record/format'
+import { HistoryList } from '@/components/admin/record/HistoryList'
+import { StayRow } from '@/components/admin/record/StayRow'
 import { loadAdminData } from '@/lib/adminData'
-import { verifyStaffSession } from '@/lib/auth'
+import { isOwner, verifyStaffSession } from '@/lib/auth'
 import { GROUPS, GROUP_ORDER, getChannel } from '@/lib/channels'
-import { countryName } from '@/lib/countries'
-import { addMonths, countBookings, countNights, isMonthKey, monthName, monthOf, monthRange, nightsOf, stayText, stayTextWithYear } from '@/lib/dates'
+import { addMonths, countBookings, isMonthKey, monthName, monthOf, monthRange, stayText, stayTextWithYear } from '@/lib/dates'
+import { readHistory } from '@/lib/record'
 
 export default async function BookingsPage({ searchParams }: {
-  searchParams: Promise<{ month?: string; apartment?: string; group?: string }>
+  searchParams: Promise<{ month?: string; apartment?: string; group?: string; history?: string }>
 }) {
   const [{ role }, query, data] = await Promise.all([verifyStaffSession(), searchParams, loadAdminData()])
+  const owner = isOwner(role)
+  const historyLimit = Math.min(1000, Number(query.history) || 15)
+  const history = owner ? await readHistory({ take: historyLimit + 1 }) : []
   const thisMonth = monthOf(data.today)
   const month = query.month === 'all' ? 'all' : isMonthKey(query.month) ? query.month : thisMonth
   const range = month === 'all' ? null : monthRange(month)
@@ -32,6 +36,10 @@ export default async function BookingsPage({ searchParams }: {
     (!query.apartment || stay.apartmentId === query.apartment) &&
     (!query.group || getChannel(stay.channel).group === query.group)).reverse()
   const blocks = data.blocks.filter((block) => block.to > data.today)
+  const file = new URLSearchParams({
+    from: range?.from ?? `${first}-01`, to: range?.to ?? `${addMonths(months[0], 24)}-01`,
+    ...(query.apartment ? { apartment: query.apartment } : {}), ...(query.group ? { group: query.group } : {}),
+  })
 
   return (
     <div className="adm">
@@ -46,22 +54,15 @@ export default async function BookingsPage({ searchParams }: {
           { name: 'group', label: 'Izvor', value: query.group ?? '', options: [['', 'Svi izvori'], ...GROUP_ORDER.map((g) => [g, GROUPS[g].label] as [string, string])] },
         ]} />
         <section className="card rows">
-          <p className="mut small">{countBookings(stays.length)}</p>
+          <div className="head tight">
+            <p className="mut small">{countBookings(stays.length)}</p>
+            {owner && stays.length > 0 && <a className="btn small" href={`/admin/export?${file}`}>Preuzmi za Excel</a>}
+          </div>
           {stays.length === 0 && <p className="para">Nema rezervacija za ovaj izbor.</p>}
-          {stays.map((stay) => {
-            const channel = getChannel(stay.channel)
-            return (
-              <Link key={stay.id} className="row" href={`/admin/bookings/${stay.id}`}>
-                <span className="tag"><i className="dot" style={{ background: GROUPS[channel.group].color }} />{channel.label}{stay.locked && <Lock aria-label="zaključano" />}</span>
-                <span><b>{name(stay.apartmentId)}</b><br /><span className="mut small">{month === 'all' ? stayTextWithYear(stay.from, stay.to) : stayText(stay.from, stay.to)}, {countNights(nightsOf(stay.from, stay.to))}</span></span>
-                <span className="mut">{stay.guest || 'ime nije upisano'}{stay.country && `, ${countryName(stay.country)}`}</span>
-                <span className="num"><b className={stay.total === null ? 'red' : undefined}>{stay.total === null ? 'nema cijene' : money(stay.total)}</b></span>
-              </Link>
-            )
-          })}
+          {stays.map((stay) => <StayRow key={stay.id} stay={stay} apartment={name(stay.apartmentId)} withYear={month === 'all'} />)}
         </section>
 
-        {role === 'ADMIN' && (
+        {owner && (
           <div className="two">
             <section className="card">
               <h2>Zatvori datume</h2>
@@ -77,6 +78,12 @@ export default async function BookingsPage({ searchParams }: {
                   <OpenDatesButton id={block.id} label={`${name(block.apartmentId)}, ${stayText(block.from, block.to)}`} />
                 </div>
               ))}
+            </section>
+            <section className="card" id="historija">
+              <h2>Historija izmjena</h2>
+              <p className="mut small para">Svaki unos i svaka promjena rezervacija ostaju zapisani. Niko ih ne može obrisati.</p>
+              <HistoryList lines={history.slice(0, historyLimit)} empty="Još nema zapisa." />
+              {history.length > historyLimit && <Link className="btn small soft" href={`/admin/bookings?${new URLSearchParams({ ...query, history: String(historyLimit + 200) })}`} scroll={false}>Pokaži starije</Link>}
             </section>
           </div>
         )}

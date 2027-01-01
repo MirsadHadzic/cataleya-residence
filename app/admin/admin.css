@@ -149,7 +149,7 @@
 .adm .hist li { padding: 9px 0; border-top: 1px solid var(--line); }
 
 /* Rezervacije */
-.adm .rows .row { display: grid; grid-template-columns: minmax(0,1.1fr) minmax(0,1.5fr) minmax(0,1.5fr) auto; gap: 4px 16px; align-items: center; width: 100%; text-align: start; background: #fff; border: 0; border-bottom: 1px solid var(--line); padding: 12px 6px; min-height: 56px; }
+.adm .rows .row { display: grid; grid-template-columns: minmax(0,1.2fr) minmax(0,1.6fr) minmax(0,1.3fr) 112px; gap: 4px 16px; align-items: center; width: 100%; text-align: start; background: #fff; border: 0; border-bottom: 1px solid var(--line); padding: 12px 6px; min-height: 56px; }
 .adm .tag { display: inline-flex; align-items: center; gap: 7px; font-weight: 500; }
 .adm .tag .i { color: var(--mut); }
 .adm .plat { display: grid; grid-template-columns: minmax(0,1fr) auto; gap: 6px 16px; align-items: center; padding: 14px 0; border-top: 1px solid var(--line); }
@@ -363,3 +363,9 @@
 .adm a.OPEN { color: var(--warn-ink); }
 .adm .deal h2 { color: #fff; }
 .adm .btn:focus-within { outline: 3px solid var(--gold); outline-offset: 2px; }
+
+/* Two tables next to each other only when both fit */
+.adm .tabs + .figs { margin-top: -6px; }
+.adm .origins { grid-template-columns: repeat(auto-fit,minmax(min(100%,440px),1fr)); }
+.adm .rows .row > .num { text-align: end; }
+@media (max-width: 640px) { .adm .origins .tab { font-size: 15px; } .adm .origins .tab th,.adm .origins .tab td { padding-inline: 3px; } }

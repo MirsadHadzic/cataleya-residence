@@ -1,5 +1,6 @@
 // app/admin/analytics/page.tsx
-// Numbers of the business: overview, days, guests, what next, and the agreed percentage.
+// Numbers of the business: overview, days, guests and what next. Commissions and the agreed
+// percentage are only on the settlement page.
 // Every number comes from lib/report.ts, so all tables add up to the same total.
 export const dynamic = 'force-dynamic'
 
@@ -9,27 +10,26 @@ import { Columns, YearGrid, type ColumnRow } from '@/components/admin/record/Cha
 import { Bars, Figures } from '@/components/admin/record/Figures'
 import { CurrencyFilter, DateRange, Filters } from '@/components/admin/record/Filters'
 import { decimal, money as format, percent, plural, sentence } from '@/components/admin/record/format'
-import { HistoryList } from '@/components/admin/record/HistoryList'
 import { Legend, MonthSteps } from '@/components/admin/record/Ledger'
+import { Table } from '@/components/admin/record/Table'
 import { findTasks, loadAdminData, type AdminData } from '@/lib/adminData'
 import { buildAdvice } from '@/lib/advice'
-import { aheadIn, comparisonFor, doneIn, monthsOf, readPeriod, reportOf, type Period } from '@/lib/analyticsView'
+import { aheadIn, comparisonFor, doneIn, monthsOf, readPeriod, reportFilters, reportOf, type Period } from '@/lib/analyticsView'
 import { GROUPS, GROUP_ORDER, foundLabel, getChannel } from '@/lib/channels'
 import { countryName } from '@/lib/countries'
 import {
   addDays, countBookings, countDays, countNights, dayGenitive, eachNight, isMonthKey, longDay, monthName, monthOf, monthRange, monthShort,
-  nightsOf, nightsText, numericDay, stayTextWithYear,
+  nightsOf, nightsText, numericDay,
 } from '@/lib/dates'
-import { formatMoney, type Currency } from '@/lib/money'
+import type { Currency } from '@/lib/money'
 import { buildOutlook } from '@/lib/outlook'
-import { prisma } from '@/lib/prisma'
-import { countsForPartner, type Bucket, type Report } from '@/lib/report'
+import type { Bucket, Report } from '@/lib/report'
 
-const TABS = { overview: 'Pregled', days: 'Po danima', guests: 'Gosti i izvori', next: 'Šta dalje', settlement: 'Obračun' } as const
+const TABS = { overview: 'Pregled', days: 'Po danima', guests: 'Gosti i izvori', next: 'Šta dalje' } as const
 type Tab = keyof typeof TABS
 const WEEKDAYS = ['ponedjeljak', 'utorak', 'srijeda', 'četvrtak', 'petak', 'subota', 'nedjelja']
 
-type Query = Partial<Record<'tab' | 'period' | 'from' | 'to' | 'apartment' | 'currency' | 'days' | 'history', string>>
+type Query = Partial<Record<'tab' | 'period' | 'from' | 'to' | 'apartment' | 'currency' | 'days', string>>
 
 /** What every tab gets */
 interface View {
@@ -40,7 +40,6 @@ interface View {
   money: (eur: number) => string
   href: (values: Query) => string
   daysMonth: string
-  historyLimit: number
 }
 
 export default async function AnalyticsPage({ searchParams }: { searchParams: Promise<Query> }) {
@@ -57,17 +56,7 @@ export default async function AnalyticsPage({ searchParams }: { searchParams: Pr
     data, period, apartmentId, currency, href,
     money: (eur) => format(eur, currency),
     daysMonth: isMonthKey(query.days) ? query.days : period.kind === 'month' ? monthOf(period.from) : period.year === data.today.slice(0, 4) ? monthOf(data.today) : `${period.year}-12`,
-    historyLimit: Math.min(1000, Number(query.history) || 30),
   }
-
-  // Years with at least one reservation, and this one.
-  const thisYear = Number(data.today.slice(0, 4))
-  const firstYear = Math.min(thisYear, ...data.stays.slice(0, 1).map((stay) => Number(stay.from.slice(0, 4))))
-  const lastYear = Math.max(thisYear, ...data.stays.slice(-1).map((stay) => Number(stay.from.slice(0, 4))))
-  const years = Array.from({ length: Math.min(20, lastYear - firstYear + 1) }, (_, i) => String(lastYear - i))
-  const periods: [string, string][] = years.flatMap((year): [string, string][] => [
-    [year, `Cijela ${year}.`], ...(year === period.year ? monthsOf(year).map((m) => [m, monthName(m)] as [string, string]) : []),
-  ])
 
   const { gaps, withoutPrice } = findTasks(data)
   const missing = [
@@ -79,10 +68,7 @@ export default async function AnalyticsPage({ searchParams }: { searchParams: Pr
     <div className="adm">
       <div className="head filters">
         <h1>Analitika</h1>
-        <Filters filters={[
-          ...(tab === 'next' ? [] : [{ name: 'period', label: 'Period', value: period.kind === 'custom' ? 'custom' : query.period && periods.some(([key]) => key === query.period) ? query.period : period.year, options: [...periods, ['custom', 'Izaberi datume'] as [string, string]] }]),
-          { name: 'apartment', label: 'Apartman', value: apartmentId ?? '', options: [['', 'Svi apartmani'], ...data.apartments.map((a) => [a.id, a.name] as [string, string])] },
-        ]} />
+        <Filters filters={reportFilters(data, period, apartmentId).filter(({ name }) => tab !== 'next' || name !== 'period')} />
         <CurrencyFilter value={currency} />
       </div>
       {period.kind === 'custom' && tab !== 'next' && <DateRange key={`${period.from} ${period.to}`} from={period.from} to={period.to} />}
@@ -102,7 +88,6 @@ export default async function AnalyticsPage({ searchParams }: { searchParams: Pr
         {tab === 'days' && <Days {...view} />}
         {tab === 'guests' && <Guests {...view} />}
         {tab === 'next' && <NextSteps {...view} />}
-        {tab === 'settlement' && <Settlement {...view} />}
       </div>
     </div>
   )
@@ -117,7 +102,6 @@ function Overview({ data, period, apartmentId, currency, money, href }: View) {
   const later = aheadIn(data, period, apartmentId)
   const before = comparisonFor(data, period, apartmentId)
   const months = monthsOf(period.year)
-  const partner = data.settings.partnerRate
 
   const change = (key: NumberKey, how: 'percent' | 'points' = 'percent', better: 'more' | 'less' | 'neither' = 'more') => {
     const [a, b] = [now[key], before?.report[key]]
@@ -136,7 +120,7 @@ function Overview({ data, period, apartmentId, currency, money, href }: View) {
     <>
       <Figures items={[
         { label: 'Zarada', value: money(now.revenue), change: change('revenue') },
-        { label: 'Ostaje vlasniku', hint: partner > 0 ? `poslije provizije i dogovorenih ${String(partner).replace('.', ',')}%` : 'poslije provizije platformi', value: money(now.net), change: change('net') },
+        { label: 'Prosječno po rezervaciji', value: now.stayPrice ? money(now.stayPrice) : 'nema', change: change('stayPrice') },
         { label: 'Popunjenost', value: percent(now.occupancy), change: change('occupancy', 'points') },
         { label: 'Prosječna cijena noći', hint: 'hoteli: ADR', value: money(now.nightPrice), change: change('nightPrice') },
         { label: 'Zarada po raspoloživoj noći', hint: 'hoteli: RevPAR', value: money(now.perAvailableNight), change: change('perAvailableNight') },
@@ -147,7 +131,6 @@ function Overview({ data, period, apartmentId, currency, money, href }: View) {
       {(later?.nights ?? 0) > 0 && (
         <p className="strip">Brojke su do jučer. Već upisano unaprijed {period.kind === 'year' ? 'do kraja godine' : 'u ovom periodu'}: <b>{countNights(later!.nights)}, {money(later!.revenue)}</b>.</p>
       )}
-      {now.commissionEstimated && <p className="mut small">Dio provizije je računat po procentu iz postavki. Tačan iznos dolazi iz izvještaja platforme (Kanali).</p>}
 
       <section className="card">
         <h2>{now.revenue > 0 ? `Direktne rezervacije donose ${percent(now.directShare)} zarade` : 'Zarada po mjesecima'}</h2>
@@ -180,12 +163,12 @@ function Overview({ data, period, apartmentId, currency, money, href }: View) {
 
       <section className="card">
         <h2>Mjesec po mjesec</h2>
-        <Table head={['Mjesec', 'Zarada', 'Popunjeno', 'Cijena noći', 'Noći', 'Direktno', 'Provizija']}
+        <Table head={['Mjesec', 'Zarada', 'Popunjeno', 'Cijena noći', 'Noći', 'Boravak', 'Direktno']}
           rows={months.filter((month) => `${month}-01` < data.today || month === monthOf(data.today)).map((month) => {
             const r = doneIn(data, monthRange(month), apartmentId)
             return [
               <Link key="m" href={href({ period: month })} scroll={false}>{monthName(month).split(' ')[0]}</Link>,
-              <b key="r">{money(r.revenue)}</b>, percent(r.occupancy), money(r.nightPrice), r.nights, percent(r.directShare), money(r.commission),
+              <b key="r">{money(r.revenue)}</b>, percent(r.occupancy), money(r.nightPrice), r.nights, r.averageStay ? decimal(r.averageStay) : '–', percent(r.directShare),
             ]
           })} />
       </section>
@@ -197,19 +180,6 @@ const groupLines = (report: Report, money: View['money']) =>
   GROUP_ORDER.filter((group) => report.byGroup[group] > 0).map((group) => `${GROUPS[group].label}: ${money(report.byGroup[group])}`)
 
 const Ahead = () => <span><i className="dot" style={{ background: '#d3cbbb' }} />Upisano unaprijed</span>
-
-/** First column is text, the others are numbers. */
-function Table({ head, rows, foot }: { head: string[]; rows: React.ReactNode[][]; foot?: React.ReactNode[] }) {
-  return (
-    <div className="scroll">
-      <table className="tab">
-        <thead><tr>{head.map((text, i) => <th key={text} scope="col" className={i ? 'r' : undefined}>{text}</th>)}</tr></thead>
-        <tbody>{rows.map((cells, r) => <tr key={r}>{cells.map((cell, i) => <td key={i} className={i ? 'r num' : undefined}>{cell}</td>)}</tr>)}</tbody>
-        {foot && <tfoot><tr>{foot.map((cell, i) => <td key={i} className={i ? 'r num' : undefined}>{cell}</td>)}</tr></tfoot>}
-      </table>
-    </div>
-  )
-}
 
 // --- Days ----------------------------------------------------------------------
 
@@ -305,7 +275,7 @@ function Guests({ data, period, apartmentId, money }: View) {
         <h2>Kako rezervišu</h2>
         <div className="scroll">
           <table className="tab">
-            <thead><tr><th>Izvor</th><th>Udio u zaradi</th>{['Zarada', 'Ostaje po noći', 'Rezervacija', 'Noći', 'Boravak', 'Otkazano'].map((t) => <th key={t} className="r">{t}</th>)}</tr></thead>
+            <thead><tr><th>Izvor</th><th>Udio u zaradi</th>{['Zarada', 'Cijena noći', 'Rezervacija', 'Noći', 'Boravak', 'Otkazano'].map((t) => <th key={t} className="r">{t}</th>)}</tr></thead>
             <tbody>
               {r.bySource.map((s) => {
                 const channel = getChannel(s.channel)
@@ -314,7 +284,7 @@ function Guests({ data, period, apartmentId, money }: View) {
                   <tr key={s.channel}>
                     <td><span className="tag"><i className="dot" style={{ background: color }} />{channel.label}</span></td>
                     <td><span className="share"><i style={{ background: color, width: `calc(var(--w,96px)*${(s.revenue / top).toFixed(3)})` }} />{percent(s.share)}</span></td>
-                    <td className="r num"><b>{money(s.revenue)}</b></td><td className="r num">{money(s.netPerNight)}</td><td className="r num">{s.stays}</td>
+                    <td className="r num"><b>{money(s.revenue)}</b></td><td className="r num">{money(s.nightPrice)}</td><td className="r num">{s.stays}</td>
                     <td className="r num">{s.nights}</td><td className="r num">{decimal(s.averageStay)}</td><td className="r num">{percent(s.cancelled / Math.max(1, s.stays + s.cancelled))}</td>
                   </tr>
                 )
@@ -330,7 +300,7 @@ function Guests({ data, period, apartmentId, money }: View) {
           <p className="mut para">Od {sentence(`${plural(direct, 'direktne rezervacije', 'direktne rezervacije', 'direktnih rezervacija')} ${period.name}`)}</p>
           <Bars color={GROUPS.DIRECT.color} rows={r.byFound.map((f) => ({ label: foundLabel(f.foundVia), value: f.revenue, text: money(f.revenue), note: plural(f.stays, 'gost', 'gosta', 'gostiju') }))} />
           {r.diverted.stays > 0 && (
-            <p className="strip">Vidjeli su nas na Bookingu ili Airbnbu, a rezervisali direktno: <b>{plural(r.diverted.stays, 'gost', 'gosta', 'gostiju')}, {money(r.diverted.revenue)}</b>. Booking bi od toga uzeo {money((r.diverted.revenue * data.rates.booking) / 100)}.</p>
+            <p className="strip">Vidjeli su nas na Bookingu ili Airbnbu, a rezervisali direktno: <b>{plural(r.diverted.stays, 'gost', 'gosta', 'gostiju')}, {money(r.diverted.revenue)}</b>.</p>
           )}
         </section>
       )}
@@ -360,7 +330,7 @@ function NextSteps({ data, apartmentId, currency, money }: View) {
   const advice = buildAdvice({
     today, apartmentIds, stays, blocks, currency, apartmentName: (id) => apartments.find((a) => a.id === id)?.name ?? '',
     recent: reportOf(data, { from: addDays(today, -90), to: today }, apartmentId), year: reportOf(data, { from: addDays(today, -365), to: today }, apartmentId),
-  })
+  }).filter((item) => item.id !== 'DIRECT_VALUE') // speaks about commissions: only on the settlement page
   const month = look(30)
   return (
     <>
@@ -401,80 +371,6 @@ function NextSteps({ data, apartmentId, currency, money }: View) {
           )
         })}
         <p className="strip">Zadnjih 7 dana: {month.lastWeek.stays ? <b>{countBookings(month.lastWeek.stays)}, {countNights(month.lastWeek.nights)}, {money(month.lastWeek.revenue)}</b> : 'nema novih rezervacija'}.</p>
-      </section>
-    </>
-  )
-}
-
-// --- Settlement --------------------------------------------------------------------
-
-async function Settlement({ data, period, apartmentId, currency, href, historyLimit }: View) {
-  const { settings, rates, today } = data
-  // This is what gets paid, so cents are shown and the amounts add up.
-  const money = (eur: number) => formatMoney(eur, currency, { cents: true })
-  const history = await prisma.auditLog.findMany({ orderBy: { createdAt: 'desc' }, take: historyLimit + 1 })
-  const report = doneIn(data, period, apartmentId)
-  const rate = `${String(settings.partnerRate).replace('.', ',')}%`
-  const viaBooking = (report.partnerBase * rates.booking) / 100
-  const months = monthsOf(period.year).map((month) => ({ month, r: doneIn(data, monthRange(month), apartmentId) })).filter(({ r }) => r.partnerBase > 0)
-  const end = period.to > today ? today : period.to
-  const stays = data.stays
-    .filter((s) => countsForPartner(s) && s.total !== null && s.from < end && s.to > period.from && (!apartmentId || s.apartmentId === apartmentId))
-    .map((s) => ({ ...s, part: (s.total! * nightsOf(s.from > period.from ? s.from : period.from, s.to < end ? s.to : end)) / nightsOf(s.from, s.to) }))
-    .reverse()
-  const name = (id: string) => data.apartments.find((a) => a.id === id)?.name ?? ''
-
-  return (
-    <>
-      {settings.partnerRate > 0 ? (
-        <section className="deal">
-          <h2>Dogovoreni dio{settings.partnerName && `, ${settings.partnerName}`}: {rate} od direktnih rezervacija</h2>
-          <strong>{money(report.partnerAmount)}</strong>
-          <p>Direktna zarada {period.name}: {money(report.partnerBase)}. Preko Bookinga bi provizija bila {money(viaBooking)}, pa vlasniku ostaje {money(viaBooking - report.partnerAmount)} više.</p>
-          <p className="mut">Računaju se samo noći do jučer. Svaka noć nosi isti dio cijene.</p>
-        </section>
-      ) : (
-        <section className="card question"><h2>Dogovoreni procenat nije upisan</h2><p className="para">Upišite ga jednom u postavkama, pa se obračun direktnih rezervacija pravi sam.</p><Link className="btn main" href="/admin/settings#evidencija">Otvori postavke</Link></section>
-      )}
-
-      <div className="two">
-        <section className="card">
-          <h2>Direktno po mjesecima</h2>
-          {months.length === 0 ? <p className="para">Još nema direktnih boravaka.</p> : (
-            <Table head={['Mjesec', 'Direktna zarada', ...(settings.partnerRate > 0 ? [rate] : [])]}
-              rows={months.map(({ month, r }) => [monthName(month).split(' ')[0], money(r.partnerBase), ...(settings.partnerRate > 0 ? [<b key="p">{money(r.partnerAmount)}</b>] : [])])}
-              foot={[`${period.year}.`, money(months.reduce((sum, { r }) => sum + r.partnerBase, 0)), ...(settings.partnerRate > 0 ? [money(months.reduce((sum, { r }) => sum + r.partnerAmount, 0))] : [])]} />
-          )}
-        </section>
-        <section className="card" id="historija">
-          <h2>Historija izmjena</h2>
-          <p className="mut small para">Svaki unos i svaka promjena ostaju zapisani. Niko ih ne može obrisati.</p>
-          <HistoryList lines={history.slice(0, historyLimit)} empty="Još nema zapisa." />
-          {history.length > historyLimit && <Link className="btn small soft" href={href({ history: String(historyLimit + 200) })} scroll={false}>Pokaži starije</Link>}
-        </section>
-      </div>
-
-      <section className="card">
-        <div className="head tight">
-          <h2>Sve direktne rezervacije</h2>
-          <a className="btn small" href={`/admin/export?from=${period.from}&to=${period.to}${apartmentId ? `&apartment=${apartmentId}` : ''}`}>Preuzmi sve za Excel</a>
-        </div>
-        {stays.length === 0 ? <p>Za ovaj period nema direktnih boravaka.</p> : (
-          <div className="scroll">
-            <table className="tab deals">
-              <thead><tr><th>Boravak</th><th>Apartman</th><th>Rezervisao</th><th>Našao nas</th><th className="r">Iznos</th>{settings.partnerRate > 0 && <th className="r">{rate}</th>}</tr></thead>
-              <tbody>
-                {stays.map((s) => (
-                  <tr key={s.id}>
-                    <td className="num"><Link href={`/admin/bookings/${s.id}`}>{stayTextWithYear(s.from, s.to)}</Link></td>
-                    <td className="num">{name(s.apartmentId)}</td><td>{getChannel(s.channel).label}</td><td data-label="Našao nas: ">{foundLabel(s.foundVia)}</td>
-                    <td className="r num">{money(s.part)}</td>{settings.partnerRate > 0 && <td className="r num" data-label={`${rate}: `}>{money((s.part * settings.partnerRate) / 100)}</td>}
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
       </section>
     </>
   )

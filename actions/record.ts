@@ -4,7 +4,7 @@
 'use server'
 
 import { revalidatePath } from 'next/cache'
-import { verifyAdminSession, verifyStaffSession } from '@/lib/auth'
+import { verifyAdminSession, verifyPartnerSession, verifyStaffSession } from '@/lib/auth'
 import { runCalendarSync } from '@/lib/calendarJob'
 import { todayKey } from '@/lib/dates'
 import { sendBookingConfirmation } from '@/lib/email'
@@ -19,8 +19,8 @@ import { revalidatePublicPages } from '@/lib/revalidate'
 
 export type ActionResult<T = unknown> = { ok: true; message: string; value: T } | { ok: false; message: string }
 
-async function run<T>(message: string, work: (actor: Actor) => Promise<T>, ownerOnly = false): Promise<ActionResult<T>> {
-  const { role } = await (ownerOnly ? verifyAdminSession() : verifyStaffSession())
+async function run<T>(message: string, work: (actor: Actor) => Promise<T>, verify = verifyStaffSession): Promise<ActionResult<T>> {
+  const { role } = await verify()
   try {
     const value = await work(role)
     revalidatePublicPages()
@@ -50,9 +50,9 @@ export async function savePrice(id: string, amount: number, currency: string): P
 }
 
 export async function saveChanges(id: string, changes: StayChanges): Promise<ActionResult> {
-  // What counts towards the agreed percentage is decided by the owner.
-  const ownerOnly = changes.partnerShare !== undefined
-  return run('Promjene su sačuvane.', async (actor) => { await changeStay(id, changes, actor) }, ownerOnly)
+  // What counts towards the agreed percentage is part of the settlement.
+  const verify = changes.partnerShare === undefined ? verifyStaffSession : verifyPartnerSession
+  return run('Promjene su sačuvane.', async (actor) => { await changeStay(id, changes, actor) }, verify)
 }
 
 /** `mistake`: it was typed in by mistake, so it does not count as a cancelled guest. */
@@ -65,11 +65,11 @@ export async function answerQuestion(id: string, ours: boolean): Promise<ActionR
 }
 
 export async function closeDates(apartmentId: string, from: string, to: string, reason: string): Promise<ActionResult> {
-  return run('Datumi su zatvoreni.', async (actor) => { await closeNights(apartmentId, { from, to }, reason, actor) }, true)
+  return run('Datumi su zatvoreni.', async (actor) => { await closeNights(apartmentId, { from, to }, reason, actor) }, verifyAdminSession)
 }
 
 export async function openDates(id: string): Promise<ActionResult> {
-  return run('Datumi su ponovo otvoreni.', async (actor) => { await openNights(id, actor) }, true)
+  return run('Datumi su ponovo otvoreni.', async (actor) => { await openNights(id, actor) }, verifyAdminSession)
 }
 
 /** Sends the guest a confirmation with dates and the address. */
@@ -106,6 +106,13 @@ export async function undoNightsEmpty(marked: MarkedNights): Promise<ActionResul
   })
 }
 
-export async function saveRates(input: ReportSettingsInput): Promise<ActionResult> {
-  return run('Postavke su sačuvane.', async (actor) => { await saveReportSettings(input, actor) }, true)
+/** Only the named fields are saved, whatever else the request carries. */
+export async function saveRecordSettings({ trackFrom, reminderOn }: Pick<ReportSettingsInput, 'trackFrom' | 'reminderOn'>): Promise<ActionResult> {
+  return run('Postavke su sačuvane.', async (actor) => { await saveReportSettings({ trackFrom, reminderOn }, actor) }, verifyAdminSession)
+}
+
+export async function saveRates({ bookingRate, airbnbRate, otherRate, partnerRate, partnerName }: Omit<ReportSettingsInput, 'trackFrom' | 'reminderOn'>): Promise<ActionResult> {
+  return run('Procenti su sačuvani.', async (actor) => {
+    await saveReportSettings({ bookingRate, airbnbRate, otherRate, partnerRate, partnerName }, actor)
+  }, verifyPartnerSession)
 }

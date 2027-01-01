@@ -3,7 +3,7 @@
 import type { AuditLog } from '@prisma/client'
 import { TIME_ZONE } from '@/lib/dates'
 
-const WHO: Record<string, string> = { ADMIN: 'Vlasnik', ENTRY: 'Unos', SITE: 'Sajt', SYNC: 'Kalendar', IMPORT: 'Izvještaj' }
+const WHO: Record<string, string> = { PARTNER: 'Administrator', ADMIN: 'Vlasnik', ENTRY: 'Unos', SITE: 'Sajt', SYNC: 'Kalendar', IMPORT: 'Izvještaj' }
 
 function when(date: Date): string {
   const part = new Intl.DateTimeFormat('en-GB', {

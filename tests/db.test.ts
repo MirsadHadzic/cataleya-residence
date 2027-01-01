@@ -31,7 +31,7 @@ describe('database', { skip: url ? false : 'TEST_DATABASE_URL is not set' }, asy
   const history = async () => (await prisma.auditLog.findMany({ orderBy: [{ createdAt: 'asc' }, { id: 'asc' }] })).map((line) => line.text)
 
   beforeEach(async () => {
-    await prisma.$executeRawUnsafe('TRUNCATE apartments, booking_inquiries, bookings, blocked_dates, season_prices, channel_feeds, day_checks, audit_logs, report_settings CASCADE')
+    await prisma.$executeRawUnsafe('TRUNCATE apartments, booking_inquiries, bookings, blocked_dates, season_prices, channel_feeds, day_checks, audit_logs, report_settings, partner_access CASCADE')
     await prisma.apartment.createMany({
       data: [['a1', 'Cataleya 1', 90], ['a2', 'Cataleya 2', 70]].map(([id, name, pricePerNight]) => ({
         id: String(id), name: String(name), slug: String(id), description: '', location: 'Ilidža', pricePerNight: Number(pricePerNight),
@@ -99,7 +99,7 @@ describe('database', { skip: url ? false : 'TEST_DATABASE_URL is not set' }, asy
     test('changes, price and cancellation leave a trace', async () => {
       const { id } = await record.addStay(phone(), 'ENTRY', NOW)
       await record.setPrice(id, 260, 'EUR', 'ENTRY')
-      await record.changeStay(id, { to: '2027-01-24', guest: 'Selma', partnerShare: false }, 'ADMIN')
+      await record.changeStay(id, { to: '2027-01-24', guest: 'Selma' }, 'ADMIN')
       const other = await record.addStay(phone({ from: '2027-01-25', to: '2027-01-26' }), 'ENTRY', NOW)
       await assert.rejects(record.changeStay(id, { to: '2027-01-26' }, 'ADMIN'), broken(/već zauzete/))
       await record.changeStay(id, { apartmentId: 'a2' }, 'ADMIN')
@@ -109,7 +109,7 @@ describe('database', { skip: url ? false : 'TEST_DATABASE_URL is not set' }, asy
       assert.equal((await loadAdminData(NOW)).cancelled.length, 1, 'a wrong entry is not a cancelled guest')
       const lines = await history()
       assert.equal(lines[1], 'Promijenjena cijena s 245,42 € na 260 €: Telefon, Cataleya 1, 20. do 23. januara 2027.')
-      assert.match(lines[2], /datumi: 20\. do 23\. januara 2027\. → 20\. do 24\. januara 2027\.; ime gosta promijenjeno; ulazi u dogovoreni dio: da → ne/)
+      assert.match(lines[2], /datumi: 20\. do 23\. januara 2027\. → 20\. do 24\. januara 2027\.; ime gosta promijenjeno\.$/)
       assert.ok(!lines.join().includes('Selma'), 'names of guests are not repeated in the history')
       assert.match(lines[4], /apartman: Cataleya 1 → Cataleya 2/)
       assert.match(lines[5], /^Otkazano: Telefon, Cataleya 1, 25\. do 26\. januara 2027\., 245,42 €/)
@@ -319,7 +319,7 @@ describe('database', { skip: url ? false : 'TEST_DATABASE_URL is not set' }, asy
       assert.equal((await history()).length, lines)
       assert.equal(again.plan.notInReport.length, 1)
 
-      const data = await loadAdminData(NOW)
+      const data = await loadAdminData(NOW, { settlement: true })
       const july = buildReport({ from: '2026-07-01', to: '2026-08-01', stays: data.stays, cancelled: data.cancelled, blocks: data.blocks, apartmentIds: ['a2'], rates: data.rates })
       assert.deepEqual([july.revenue, july.commission, july.leadDays], [400, 52, 61])
     })
@@ -337,8 +337,53 @@ describe('database', { skip: url ? false : 'TEST_DATABASE_URL is not set' }, asy
     const before = await record.getReportSettings()
     assert.deepEqual([before.partnerRate, before.partnerName, before.reminderOn], [0, '', false])
     await record.saveReportSettings({ bookingRate: 12.5, partnerRate: 7, reminderOn: true }, 'ADMIN')
-    assert.deepEqual(await history(), ['Postavke: provizija Bookinga (%) 15 → 12,5; dogovoreni dio (%) 0 → 7; podsjetnik mailom ne → da.'])
+    assert.deepEqual((await history()).sort(), ['Obračun: provizija Bookinga (%) 15 → 12,5; dogovoreni dio (%) 0 → 7.', 'Postavke: podsjetnik mailom ne → da.'])
     await assert.rejects(record.saveReportSettings({ partnerRate: 80 }, 'ADMIN'), broken(/između/))
+  })
+
+  test('the password of the settlement is chosen once, and only it opens the page', async () => {
+    const access = await import('@/lib/partnerAccess')
+    const { getSessionSecret, signToken } = await import('@/lib/session')
+    process.env.ADMIN_PASSWORD = 'owner-password'
+    const soon = Date.now() + 60_000
+    assert.equal(await access.partnerPasswordIsSet(), false)
+    assert.equal(await access.checkPartnerPassword(''), false)
+    await assert.rejects(access.createPartnerPass(soon))
+
+    assert.equal(await access.setPartnerPassword('prva lozinka'), true)
+    assert.equal(await access.setPartnerPassword('druga lozinka'), false, 'nobody can replace it')
+    assert.equal(await access.partnerPasswordIsSet(), true)
+    assert.deepEqual(await Promise.all(['prva lozinka', 'druga lozinka', 'owner-password', ''].map(access.checkPartnerPassword)), [true, false, false, false])
+    assert.ok(!JSON.stringify(await prisma.partnerAccess.findMany()).includes('prva'))
+
+    const pass = await access.createPartnerPass(soon)
+    assert.equal(await access.readPartnerPass(pass), true)
+    assert.equal(await access.readPartnerPass(await access.createPartnerPass(Date.now() - 1)), false)
+    assert.equal(await access.readPartnerPass(await signToken({ settlement: true, expires: soon }, getSessionSecret()!)), false, 'the owner cannot make one')
+    assert.equal(await access.readPartnerPass(undefined), false)
+
+    await prisma.partnerAccess.deleteMany()
+    await access.setPartnerPassword('nova lozinka')
+    assert.equal(await access.readPartnerPass(pass), false, 'a new password ends the old sessions')
+  })
+
+  test('commissions and the agreed percentage are only in the history of the settlement', async () => {
+    const { id } = await record.addStay(phone(), 'ENTRY', NOW)
+    await record.saveReportSettings({ partnerRate: 7, partnerName: 'Test', trackFrom: '2027-01-02' }, 'PARTNER')
+    await record.changeStay(id, { guests: 3, partnerShare: false }, 'PARTNER')
+    // Written before the settlement was a page of its own
+    await prisma.auditLog.create({ data: { actor: 'ADMIN', text: 'Postavke: dogovoreni dio (%) 0 → 7.' } })
+    const texts = async (settlement: boolean, bookingId?: string) => (await record.readHistory({ take: 50, settlement, bookingId })).map((line) => line.text).sort()
+
+    const open = await texts(false)
+    assert.equal(open.length, 3)
+    assert.ok(open.every((text) => !/obračun|dogovoren|partner|proviz|Test/i.test(text)), open.join('\n'))
+    const closed = await texts(true)
+    assert.equal(closed.length, 3)
+    assert.match(closed.join('\n'), /Ne ulazi u dogovoreni dio/)
+    assert.equal((await texts(false, id)).length, 2)
+    assert.equal((await texts(true, id)).length, 1)
+    assert.equal((await prisma.booking.findUniqueOrThrow({ where: { id } })).partnerShare, false)
   })
 
   test('a request from the site is confirmed once, and only while the nights are free', async () => {

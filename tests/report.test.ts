@@ -78,7 +78,7 @@ test('blocked nights cannot be sold, and one apartment can be shown alone', () =
   assert.equal(first.available, 19)
   near(first.revenue, 300)
   assert.deepEqual(first.byCountry, [])
-  assert.deepEqual(both.byCountry, [{ country: 'DE', stays: 1, nights: 3, revenue: 300, averageStay: 3, leadDays: null }])
+  assert.deepEqual(both.byCountry, [{ country: 'DE', stays: 1, nights: 3, revenue: 300, averageStay: 3, nightPrice: 100, leadDays: null }])
 })
 
 test('an empty period has no divisions by zero', () => {
@@ -151,4 +151,29 @@ test('guests who saw us on Booking and then called', () => {
   assert.deepEqual(report.diverted, { stays: 1, nights: 3, revenue: 300 })
   assert.deepEqual(report.byFound.map((f) => [f.foundVia, f.revenue]), [['BOOKING', 300], ['GOOGLE', 200], [null, 90]])
   assert.deepEqual(report.bySource.map((s) => [s.channel, s.netPerNight]), [['PHONE', 100], ['BOOKING', 85], ['WHATSAPP', 90]])
+})
+
+test('guests by origin: how long they stay and what they pay, by source, place and country', () => {
+  const report = buildReport({
+    ...january, blocks: [], cancelled: [], apartmentIds: ['1'], rates,
+    stays: [
+      // Arrived in December: nights and money count, the length of the stay belongs to December.
+      stay({ id: 'old', channel: 'PHONE', foundVia: 'GOOGLE', country: 'DE', from: '2026-12-30', to: '2027-01-03', total: 400 }),
+      stay({ id: 'a', channel: 'PHONE', foundVia: 'GOOGLE', country: 'DE', from: '2027-01-05', to: '2027-01-07', total: 160 }),
+      stay({ id: 'b', channel: 'PHONE', foundVia: 'INSTAGRAM', country: 'BA', from: '2027-01-10', to: '2027-01-14', total: null }),
+      stay({ id: 'c', channel: 'BOOKING', country: 'DE', from: '2027-01-20', to: '2027-01-23', total: 300 }),
+    ],
+  })
+  near(report.stayPrice, 230)
+  near(report.averageStay, 3)
+  const phone = report.bySource.find((row) => row.channel === 'PHONE')!
+  assert.deepEqual([phone.stays, phone.nights, phone.averageStay, phone.nightPrice], [3, 8, 3, 90])
+  const google = report.byFound.find((row) => row.foundVia === 'GOOGLE')!
+  assert.deepEqual([google.stays, google.averageStay, google.nightPrice], [2, 2, 90])
+  const instagram = report.byFound.find((row) => row.foundVia === 'INSTAGRAM')!
+  assert.deepEqual([instagram.averageStay, instagram.nightPrice], [4, 0], 'no price is known')
+  const germany = report.byCountry.find((row) => row.country === 'DE')!
+  assert.deepEqual([germany.stays, germany.nights, germany.averageStay], [3, 7, 2.5])
+  near(germany.nightPrice, 660 / 7)
+  for (const row of [...report.bySource, ...report.byFound, ...report.byCountry]) assert.ok(!('priced' in row) && !('lengths' in row))
 })
